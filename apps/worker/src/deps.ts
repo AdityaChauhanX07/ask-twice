@@ -13,4 +13,6 @@ export type Deps = {
   readImage: typeof readImage;
   log: Logger;
   dataKey: Buffer;
+  /** Where the web app is served, for the links we email. */
+  appUrl: string;
 };

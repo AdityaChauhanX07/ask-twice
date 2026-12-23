@@ -4,8 +4,10 @@ import {
   attachments,
   auditEvents,
   cases,
+  checks,
   extractions,
   families,
+  hashToken,
   jobQueue,
   members,
   messages,
@@ -55,6 +57,7 @@ let mum: typeof members.$inferSelect;
 
 const mailbox = new Map<string, InboundMessage>();
 const reply = vi.fn<Deps['mail']['reply']>(async () => randomUUID());
+const sendNew = vi.fn<Deps['mail']['send']>(async () => randomUUID());
 const attachment = vi.fn<Deps['mail']['attachment']>(async (id) => Buffer.from(id));
 const askModel = vi.fn<Deps['model']['extract']>();
 const readImage = vi.fn<Deps['readImage']>();
@@ -72,10 +75,12 @@ beforeAll(async () => {
       read: async (id) => mailbox.get(id)!,
       inbound: async () => ({ data: [...mailbox.values()], next_cursor: null }),
       reply,
+      send: sendNew,
       attachment,
     },
     model: { extract: askModel },
     readImage,
+    appUrl: 'https://asktwice.example',
   };
 });
 
@@ -86,7 +91,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   mailbox.clear();
-  for (const mock of [reply, attachment]) mock.mockClear();
+  for (const mock of [reply, sendNew, attachment]) mock.mockClear();
   for (const mock of [askModel, readImage]) mock.mockReset();
   await database.db.delete(families);
   await database.db.execute('delete from pgboss.job');
@@ -160,7 +165,7 @@ test('a parent’s forward opens a case and is answered with the pause reply', a
   expect(await database.db.select().from(outboundMessages)).toMatchObject([{ status: 'sent' }]);
 
   const log = await database.db.select().from(auditEvents).orderBy(auditEvents.id);
-  expect(log.map((event) => event.action)).toEqual(['case.opened', 'reply.sent']);
+  expect(log.map((event) => event.action)).toEqual(['case.opened', 'email.sent']);
 });
 
 test('a parent still gets the pause reply when Agentboxd withholds the message', async () => {
@@ -367,7 +372,51 @@ describe('acting on a message', () => {
       flags: ['new_number', 'urgency'],
       closedAt: null,
     });
-    expect(await templates()).toEqual(['pause']);
+    expect(await templates()).toEqual(['pause', 'check']);
+  });
+
+  test('the relative is emailed a link that only they were sent', async () => {
+    const { messageId } = await read(claim);
+    await route(deps, { messageId });
+    for (const { data } of await boss.fetch<{ outboundId: string }>('send', { batchSize: 5 })) {
+      await send(deps, data);
+    }
+
+    expect(sendNew).toHaveBeenCalledOnce();
+    const [email] = sendNew.mock.calls[0]!;
+    expect(email).toMatchObject({
+      to: 'rohan@example.com',
+      subject: 'Did you send this to Sunita?',
+    });
+    expect(email.text).not.toMatch(/20,?000|examplebank/);
+    const token = email.text.match(/https:\/\/asktwice\.example\/check\/([\w-]+)/)?.[1];
+    const [check] = await database.db.select().from(checks);
+    expect(check).toMatchObject({ memberId: rohan.id, sequence: 1, answer: null });
+    expect(check!.tokenHash).toEqual(hashToken(token!));
+    expect(check!.expiresAt.getTime() - Date.now()).toBeGreaterThan(19 * 60_000);
+  });
+
+  test('the parent hears what the relative answered', async () => {
+    const { messageId } = await read(claim);
+    await route(deps, { messageId });
+    const [check] = await database.db.select().from(checks);
+    const [outbound] = await database.db
+      .insert(outboundMessages)
+      .values({
+        caseId: check!.caseId,
+        memberId: mum.id,
+        template: 'denied',
+        locale: 'hi',
+        checkId: check!.id,
+        idempotencyKey: 'verdict',
+      })
+      .returning();
+    await send(deps, { outboundId: outbound!.id });
+
+    expect(reply.mock.lastCall![0]).toMatchObject({
+      to: 'sunita@example.com',
+      text: expect.stringContaining('Rohan ने बताया कि यह संदेश उन्होंने नहीं भेजा'),
+    });
   });
 
   test('an address the model made up is not recorded', async () => {

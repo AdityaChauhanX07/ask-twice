@@ -17,9 +17,8 @@ export type InboundMessage = Pick<
   | 'withheld'
 >;
 
-type Reply = {
+type Email = {
   inboxId: string;
-  messageId: string;
   to: string;
   subject: string;
   text: string;
@@ -30,13 +29,19 @@ export type Mail = {
   read(messageId: string): Promise<InboundMessage>;
   inbound(cursor?: string): Promise<Page<Pick<Message, 'id' | 'inbox_id' | 'created_at'>>>;
   attachment(attachmentId: string): Promise<Buffer>;
-  /** Returns the id of the message that went out. */
-  reply(reply: Reply): Promise<string>;
+  /** Sends in a new thread. Like `reply`, returns the id of the message that went out. */
+  send(email: Email): Promise<string>;
+  reply(email: Email & { messageId: string }): Promise<string>;
 };
 
 // Agentboxd's workspace setting "Agents get only screened mail" has to be off: forwarded scams are
 // exactly what it holds back. With it on, held mail arrives without its text and can't be replied to.
 export function agentboxdMail(client: Agentboxd, apiKey: string): Mail {
+  async function send({ inboxId, to, subject, text, idempotencyKey }: Email) {
+    const sent = await client.messages.send(inboxId, { to, subject, text }, { idempotencyKey });
+    return sent.id;
+  }
+
   return {
     read: (messageId) => client.messages.get(messageId),
 
@@ -52,7 +57,10 @@ export function agentboxdMail(client: Agentboxd, apiKey: string): Mail {
       return Buffer.from(await res.arrayBuffer());
     },
 
-    async reply({ inboxId, messageId, to, subject, text, idempotencyKey }) {
+    send,
+
+    async reply({ messageId, ...email }) {
+      const { inboxId, to, text, idempotencyKey } = email;
       // Agentboxd answers to Reply-To, which whoever wrote the message controls. Only stay in the
       // thread when that is the address we mean to write to.
       const original = await client.messages.get(messageId);
@@ -60,12 +68,7 @@ export function agentboxdMail(client: Agentboxd, apiKey: string): Mail {
         const reply = await client.messages.reply(inboxId, messageId, { text }, { idempotencyKey });
         return reply.id;
       }
-      const fresh = await client.messages.send(
-        inboxId,
-        { to, subject, text },
-        { idempotencyKey: `${idempotencyKey}:new-thread` },
-      );
-      return fresh.id;
+      return send({ ...email, idempotencyKey: `${idempotencyKey}:new-thread` });
     },
   };
 }
