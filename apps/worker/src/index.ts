@@ -5,6 +5,7 @@ import type { Deps } from './deps.ts';
 import { env } from './env.ts';
 import { ingest } from './ingest.ts';
 import { agentboxdMail } from './mail.ts';
+import { reconcile } from './reconcile.ts';
 import { send } from './send.ts';
 
 const log = pino({ level: env.LOG_LEVEL });
@@ -35,6 +36,8 @@ boss.on('error', (err) => log.error({ err }, 'job queue error'));
 await boss.start();
 await work('ingest', ingest);
 await work('send', send);
+await work('reconcile', reconcile);
+await boss.schedule('reconcile', '* * * * *');
 log.info('worker started');
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
