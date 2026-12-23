@@ -3,15 +3,18 @@ import { redirect } from 'next/navigation';
 import { passkeyUsed } from './passkey';
 
 /** Who is signed in. `passkeyId` is null if they got in with an emailed code. */
-export type SignIn = { sub: string; passkeyId: string | null };
+export type SignIn = { sub: string; email: string; passkeyId: string | null; at: Date };
 
 export async function currentSignIn(): Promise<SignIn | null> {
   const session = await getSession();
   if (!session) return null;
   const { idToken, user } = session;
-  const { sub, iat } = user;
-  if (typeof iat !== 'number') throw new Error('SSOJet sent an ID token without iat');
-  return { sub, passkeyId: await passkeyUsed({ idToken, user: { sub, iat } }) };
+  const { sub, iat, email } = user;
+  if (typeof iat !== 'number' || typeof email !== 'string') {
+    throw new Error('SSOJet sent an ID token without iat or email');
+  }
+  const passkeyId = await passkeyUsed({ idToken, user: { sub, iat } });
+  return { sub, email: email.toLowerCase(), passkeyId, at: new Date(iat * 1000) };
 }
 
 export const loginUrl = (returnTo: string) =>

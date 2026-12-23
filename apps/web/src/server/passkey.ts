@@ -46,7 +46,9 @@ export async function passkeyUsed({ idToken, user }: Session): Promise<string | 
 
 const tokenResponse = z.object({ access_token: z.string() });
 const passkeysResponse = z.object({
-  passkeys: z.array(z.object({ id: z.string(), last_used_at: z.string().nullish() })),
+  passkeys: z.array(
+    z.object({ id: z.string(), created_at: z.string(), last_used_at: z.string().nullish() }),
+  ),
 });
 
 async function listPasskeys(sub: string) {
@@ -65,9 +67,11 @@ async function listPasskeys(sub: string) {
       { headers: { authorization: `Bearer ${access_token}` } },
     ),
   );
-  return passkeys.flatMap(({ id, last_used_at }) =>
-    last_used_at ? { id, usedAt: new Date(last_used_at) } : [],
-  );
+  // Making a passkey is its first use, though SSOJet doesn't count it as one.
+  return passkeys.map(({ id, created_at, last_used_at }) => ({
+    id,
+    usedAt: new Date(last_used_at ?? created_at),
+  }));
 }
 
 async function getJson(url: string, init: RequestInit): Promise<unknown> {
