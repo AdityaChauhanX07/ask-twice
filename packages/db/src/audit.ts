@@ -32,7 +32,10 @@ function hashOf(event: Hashed): Buffer {
     .digest();
 }
 
-/** Adds an event to the family's hash chain. Call it in the transaction that makes the change. */
+/**
+ * Adds an event to the family's hash chain and returns its id. Call it in the transaction that makes
+ * the change.
+ */
 export async function audit(tx: Tx, { familyId, caseId, actor, action, details }: AuditEvent) {
   // One writer per family at a time, otherwise two events could follow the same predecessor.
   await tx
@@ -57,7 +60,11 @@ export async function audit(tx: Tx, { familyId, caseId, actor, action, details }
     createdAt: new Date(),
     prevHash: last?.hash ?? null,
   };
-  await tx.insert(auditEvents).values({ ...event, hash: hashOf(event) });
+  const [added] = await tx
+    .insert(auditEvents)
+    .values({ ...event, hash: hashOf(event) })
+    .returning({ id: auditEvents.id });
+  return (added as { id: number }).id;
 }
 
 /** The id of the first event that was altered or no longer follows its predecessor, or null. */

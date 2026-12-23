@@ -1,7 +1,9 @@
 import { expect, test } from 'vitest';
 import {
   locales,
+  renderChange,
   renderCheck,
+  renderInvite,
   renderReview,
   renderUnverified,
   renderVerdict,
@@ -65,6 +67,22 @@ test('nothing we send calls a message or a payment safe', () => {
       renderUnverified(locale, 'Sunita', 'Rohan'),
       renderUnverified(locale, 'Sunita', null),
       renderReview(locale, 'Aditi', 'Sunita'),
+      ...(['guardian', 'parent', 'contact'] as const).flatMap((role) => [
+        renderInvite(locale, 'Rohan', {
+          role,
+          guardian: 'Aditi',
+          parents: ['Sunita'],
+          inboxAddress: 'sunita-482@homingbox.net',
+          url: 'https://asktwice.example/join/token',
+        }),
+        ...(['member_added', 'member_removed', 'member_joined'] as const).map((what) =>
+          renderChange(locale, 'Sunita', {
+            what,
+            by: 'Aditi',
+            member: { name: 'Rohan', email: 'rohan@example.com', role },
+          }),
+        ),
+      ]),
     ]),
   ]);
   expect(wording).not.toMatch(/\bsafe|\bgenuine|\blegit|सुरक्षित/i);

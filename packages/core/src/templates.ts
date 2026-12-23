@@ -196,5 +196,123 @@ export function renderCheck(
   }[locale];
 }
 
+export type Role = 'guardian' | 'parent' | 'contact';
+
+type Invite = {
+  role: Role;
+  guardian: string;
+  /** The parents in the family, for people who are asked to help them. */
+  parents: string[];
+  inboxAddress: string;
+  url: string;
+};
+
+const listOf = (locale: Locale, names: string[]) =>
+  new Intl.ListFormat(locale, { type: 'conjunction' }).format(names);
+
+/** Asks someone to join a family. For parents it is also the test that our emails reach them. */
+export function renderInvite(
+  locale: Locale,
+  name: string,
+  { role, guardian, parents, inboxAddress, url }: Invite,
+): Email {
+  const family =
+    parents.length > 0 ? listOf(locale, parents) : { en: 'your family', hi: 'आपके परिवार' }[locale];
+  const { subject, text } = {
+    en: {
+      parent: {
+        subject: 'Before you send money, forward the message here',
+        text: `${guardian} set up Ask Twice for you. When a message asks for money or a code, forward it to ${inboxAddress} before you do anything, even if it looks like it’s from family. We ask the real person and tell you what they say.\n\nPlease open this link, so we know our emails reach you: ${url}\n\nIf this email was in your spam folder, mark it “Not spam”.`,
+      },
+      contact: {
+        subject: `${guardian} wants your help protecting ${family} from scams`,
+        text: `Scammers pretend to be family and ask parents for money. If a message like that reaches ${family} with your name on it, we’ll email you to ask if you really sent it.\n\nJoin and make your passkey: ${url}\n\nThe link works for 7 days. If you don’t know ${guardian}, ignore this email.`,
+      },
+      guardian: {
+        subject: `${guardian} asked you to look after Ask Twice with them`,
+        text: `Ask Twice checks messages that ask ${family} for money. As a guardian you can change who is in the family, and we ask you to call when we can’t check a message ourselves.\n\nJoin and make your passkey: ${url}\n\nThe link works for 7 days. If you don’t know ${guardian}, ignore this email.`,
+      },
+    },
+    hi: {
+      parent: {
+        subject: 'पैसे भेजने से पहले संदेश यहां भेजें',
+        text: `${guardian} ने आपके लिए Ask Twice शुरू किया है। जब किसी संदेश में पैसे या कोड मांगा जाए, तो कुछ भी करने से पहले उसे ${inboxAddress} पर फ़ॉरवर्ड करें, चाहे वह परिवार का ही लगे। हम असली व्यक्ति से पूछकर आपको बताएंगे।\n\nकृपया यह लिंक खोलें, ताकि हमें पता चले कि हमारे ईमेल आप तक पहुंचते हैं: ${url}\n\nअगर यह ईमेल स्पैम में मिला हो, तो उसे “स्पैम नहीं है” चुनें।`,
+      },
+      contact: {
+        subject: `${family} को धोखाधड़ी से बचाने में ${guardian} को आपकी मदद चाहिए`,
+        text: `धोखेबाज़ परिवार का सदस्य बनकर माता-पिता से पैसे मांगते हैं। अगर ${family} को आपके नाम से ऐसा संदेश मिले, तो हम आपसे ईमेल पर पूछेंगे कि क्या वह सच में आपने भेजा है।\n\nजुड़ें और अपनी पासकी बनाएं: ${url}\n\nयह लिंक 7 दिन तक चलेगा। अगर आप ${guardian} को नहीं जानते, तो इस ईमेल पर ध्यान न दें।`,
+      },
+      guardian: {
+        subject: `${guardian} के साथ मिलकर Ask Twice संभालें`,
+        text: `जब कोई संदेश ${family} से पैसे मांगता है, तो Ask Twice उसकी जांच करता है। आप तय कर सकेंगे कि परिवार में कौन-कौन है, और जब हम खुद जांच न कर पाएं तो हम आपसे फ़ोन करने को कहेंगे।\n\nजुड़ें और अपनी पासकी बनाएं: ${url}\n\nयह लिंक 7 दिन तक चलेगा। अगर आप ${guardian} को नहीं जानते, तो इस ईमेल पर ध्यान न दें।`,
+      },
+    },
+  }[locale][role];
+  return { subject, text: letter[locale](name, text) };
+}
+
+type Change = {
+  what: 'member_added' | 'member_removed' | 'member_joined';
+  /** The guardian who made the change. */
+  by: string;
+  member: { name: string; email: string; role: Role };
+};
+
+const roleNames: Record<Locale, Record<Role, string>> = {
+  en: {
+    guardian: 'a guardian',
+    parent: 'someone whose messages we check',
+    contact: 'a trusted contact',
+  },
+  hi: {
+    guardian: 'गार्जियन',
+    parent: 'जिनके संदेश हम जांचते हैं',
+    contact: 'भरोसेमंद संपर्क',
+  },
+};
+
+/** Tells the family who was added, removed or joined, so nobody can do it quietly. */
+export function renderChange(locale: Locale, name: string, { what, by, member }: Change): Email {
+  const who = `${member.name} (${member.email})`;
+  const as = roleNames[locale][member.role];
+  const { subject, text } = {
+    en: {
+      member_added: {
+        subject: `${member.name} was added to your family on Ask Twice`,
+        text: `${by} added ${who} as ${as}. If you didn’t expect this, call ${by} now.`,
+      },
+      member_removed: {
+        subject: `${member.name} was removed from your family on Ask Twice`,
+        text: `${by} removed ${who}, who was ${as}. If you didn’t expect this, call ${by} now.`,
+      },
+      member_joined: {
+        subject: `${member.name} joined your family on Ask Twice`,
+        text: `${who} joined as ${as} and set up a passkey. Please call ${member.name} to make sure it was really them. If it wasn’t, remove them.`,
+      },
+    },
+    hi: {
+      member_added: {
+        subject: `Ask Twice पर आपके परिवार में ${member.name} को जोड़ा गया`,
+        text: `${by} ने ${who} को जोड़ा है (${as})। अगर आपको इसकी उम्मीद नहीं थी, तो अभी ${by} को फ़ोन करें।`,
+      },
+      member_removed: {
+        subject: `Ask Twice पर आपके परिवार से ${member.name} को हटाया गया`,
+        text: `${by} ने ${who} को हटा दिया है (${as})। अगर आपको इसकी उम्मीद नहीं थी, तो अभी ${by} को फ़ोन करें।`,
+      },
+      member_joined: {
+        subject: `${member.name} अब Ask Twice पर आपके परिवार में हैं`,
+        text: `${who} अब आपके परिवार में हैं (${as}) और उनकी पासकी बन गई है। कृपया ${member.name} को फ़ोन करके पक्का करें कि यह सच में उन्होंने ही किया है। अगर नहीं, तो उन्हें हटा दें।`,
+      },
+    },
+  }[locale][what];
+  return { subject, text: letter[locale](name, text) };
+}
+
 export type OutboundTemplate =
-  TemplateName | keyof typeof verdicts | 'check' | 'unverified' | 'review';
+  | TemplateName
+  | keyof typeof verdicts
+  | Change['what']
+  | 'check'
+  | 'unverified'
+  | 'review'
+  | 'invite';

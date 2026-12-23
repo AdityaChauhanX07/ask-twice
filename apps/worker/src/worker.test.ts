@@ -2,16 +2,20 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { Extraction } from '@ask-twice/core';
 import {
   attachments,
+  audit,
   auditEvents,
   cases,
   checks,
   extractions,
   families,
   hashToken,
+  invites,
   jobQueue,
+  linkToken,
   members,
   messages,
   outboundMessages,
+  queueEmail,
   unseal,
   users,
 } from '@ask-twice/db';
@@ -211,6 +215,13 @@ test('a parent who was removed counts as a stranger', async () => {
   expect(await database.db.$count(cases)).toBe(0);
 });
 
+test('a parent who hasn’t confirmed our email yet is still helped', async () => {
+  await database.db.update(members).set({ status: 'invited' }).where(eq(members.id, mum.id));
+  await ingest(deps, { messageId: deliver().id });
+
+  expect(await database.db.$count(cases)).toBe(1);
+});
+
 test('an automatic reply from a parent does not open a case', async () => {
   await ingest(deps, { messageId: deliver({ auto_reply: true }).id });
 
@@ -230,6 +241,71 @@ test('reconcile queues only recent mail we have not stored, once', async () => {
 
   const jobs = await boss.fetch('ingest', { batchSize: 10 });
   expect(jobs.map((job) => job.data)).toEqual([{ messageId: missed.id }]);
+});
+
+describe('family emails', () => {
+  const member = (role: 'guardian' | 'contact', name: string) =>
+    database.db
+      .insert(members)
+      .values({ familyId: family.id, role, name, email: `${name.toLowerCase()}@example.com` })
+      .returning()
+      .then(([added]) => added!);
+
+  async function sendAll() {
+    for (const { data } of await boss.fetch<{ outboundId: string }>('send', { batchSize: 10 })) {
+      await send(deps, data);
+    }
+    return sendNew.mock.calls.map(([email]) => email);
+  }
+
+  test('an invite carries a link that matches the stored hash', async () => {
+    const [aditi, rohan] = [await member('guardian', 'Aditi'), await member('contact', 'Rohan')];
+    const inviteId = randomUUID();
+    await database.db.transaction(async (tx) => {
+      await tx.insert(invites).values({
+        id: inviteId,
+        memberId: rohan.id,
+        invitedBy: aditi.id,
+        tokenHash: hashToken(linkToken(inviteId, dataKey)),
+        expiresAt: new Date(Date.now() + 60_000),
+      });
+      for (const to of [rohan, rohan]) {
+        await queueEmail(boss, tx, { inviteId, template: 'invite', to });
+      }
+    });
+
+    const emails = await sendAll();
+    expect(emails).toHaveLength(1);
+    expect(emails[0]).toMatchObject({
+      to: 'rohan@example.com',
+      subject: 'Aditi wants your help protecting Sunita from scams',
+    });
+    const token = emails[0]!.text.match(/https:\/\/asktwice\.example\/join\/([\w-]+)/)?.[1];
+    expect(await database.db.select().from(invites)).toMatchObject([
+      { tokenHash: hashToken(token!) },
+    ]);
+  });
+
+  test('a change names who made it and whom it affects', async () => {
+    const [aditi, rohan] = [await member('guardian', 'Aditi'), await member('contact', 'Rohan')];
+    await database.db.transaction(async (tx) => {
+      const auditEventId = await audit(tx, {
+        familyId: family.id,
+        actor: `member:${aditi.id}`,
+        action: 'member.added',
+        details: { member: rohan.id },
+      });
+      await queueEmail(boss, tx, { auditEventId, template: 'member_added', to: aditi });
+      await queueEmail(boss, tx, { auditEventId, template: 'member_added', to: mum });
+    });
+
+    const emails = await sendAll();
+    expect(emails.map(({ to }) => to).sort()).toEqual(['aditi@example.com', 'sunita@example.com']);
+    expect(emails.find(({ to }) => to === 'aditi@example.com')?.text).toContain(
+      'Aditi added Rohan (rohan@example.com) as a trusted contact. If you didn’t expect this, call Aditi now.',
+    );
+    expect(reply).not.toHaveBeenCalled();
+  });
 });
 
 describe('reading a message', () => {
@@ -327,13 +403,14 @@ describe('acting on a message', () => {
     await database.db.delete(users);
     const [user] = await database.db
       .insert(users)
-      .values({ ssoSub: 'sub-rohan', email: 'rohan@example.com', passkeyIds: ['rohan-phone'] })
+      .values({ ssoSub: 'sub-rohan', email: 'rohan@example.com' })
       .returning();
     [rohan] = (await database.db
       .insert(members)
       .values({
         familyId: family.id,
         userId: user!.id,
+        passkeyId: 'rohan-phone',
         role: 'contact',
         name: 'Rohan',
         relationship: 'son',
@@ -434,7 +511,7 @@ describe('acting on a message', () => {
   });
 
   test('a contact without a passkey can’t be asked, so a guardian is', async () => {
-    await database.db.update(members).set({ userId: null }).where(eq(members.id, rohan.id));
+    await database.db.update(members).set({ passkeyId: null }).where(eq(members.id, rohan.id));
     const { messageId } = await read(claim);
     await route(deps, { messageId });
 
@@ -507,13 +584,14 @@ describe('acting on a message', () => {
       const email = `${name.toLowerCase()}@example.com`;
       const [user] = await database.db
         .insert(users)
-        .values({ ssoSub: `sub-${name}`, email, passkeyIds: canAnswer ? ['a-phone'] : [] })
+        .values({ ssoSub: `sub-${name}`, email })
         .returning();
       const [contact] = await database.db
         .insert(members)
         .values({
           familyId: family.id,
           userId: user!.id,
+          passkeyId: canAnswer ? 'a-phone' : null,
           role: 'contact',
           name,
           relationship: 'daughter',

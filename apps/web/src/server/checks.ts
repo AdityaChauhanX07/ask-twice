@@ -13,19 +13,20 @@ import {
   unseal,
   users,
 } from '@ask-twice/db';
-import { and, arrayContains, eq, gt, isNull, like } from 'drizzle-orm';
+import { and, eq, gt, isNull, like } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { database } from './db';
 import { env } from './env';
 import type { SignIn } from './sign-in';
 
+type Account = Pick<SignIn, 'sub' | 'passkeyId'>;
 export type CheckAnswer = (typeof checkAnswer.enumValues)[number];
 
 const parents = alias(members, 'parents');
 const claimedMembers = alias(members, 'claimed');
 
 /** The check behind a link, if the person it was sent to signed in with a passkey we know. */
-export async function findCheck(token: string, { sub, passkeyId }: SignIn) {
+export async function findCheck(token: string, { sub, passkeyId }: Account) {
   if (!passkeyId) return null;
   const { db } = await database();
   const [found] = await db
@@ -47,7 +48,7 @@ export async function findCheck(token: string, { sub, passkeyId }: SignIn) {
       and(
         eq(checks.tokenHash, hashToken(token)),
         eq(users.ssoSub, sub),
-        arrayContains(users.passkeyIds, [passkeyId]),
+        eq(members.passkeyId, passkeyId),
         eq(members.status, 'active'),
       ),
     );
@@ -77,7 +78,7 @@ export async function originalMessage({ message }: Found) {
  * Records an answer and, once it settles the case, queues the reply to the parent. Returns false if
  * the check isn't theirs to answer, was answered already or has expired.
  */
-export async function answerCheck(token: string, signIn: SignIn, answer: CheckAnswer) {
+export async function answerCheck(token: string, signIn: Account, answer: CheckAnswer) {
   const found = await findCheck(token, signIn);
   if (!found) return false;
   const { check, parent } = found;

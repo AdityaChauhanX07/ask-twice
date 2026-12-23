@@ -12,7 +12,7 @@ import {
   queueEmail,
   seal,
 } from '@ask-twice/db';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import { scheduleTimeout } from './checks.ts';
 import type { Deps } from './deps.ts';
 
@@ -44,7 +44,8 @@ export async function ingest(deps: Deps, { messageId }: Jobs['ingest']) {
       and(
         eq(members.familyId, family.id),
         eq(members.role, 'parent'),
-        eq(members.status, 'active'),
+        // A parent who hasn't confirmed yet may still need us today.
+        ne(members.status, 'removed'),
         eq(members.email, from),
       ),
     );
