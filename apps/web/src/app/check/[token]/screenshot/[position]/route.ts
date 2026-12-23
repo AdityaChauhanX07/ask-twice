@@ -1,10 +1,10 @@
 import { attachments } from '@ask-twice/db';
-import { getUser } from '@ssojet/nextjs';
 import { DEFAULT_BASE_URL } from 'agentboxd';
 import { and, eq } from 'drizzle-orm';
 import { findCheck } from '@/server/checks';
 import { database } from '@/server/db';
 import { env } from '@/server/env';
+import { currentSignIn } from '@/server/sign-in';
 
 // Anything else, SVG above all, could run a stranger's script on our domain.
 const pictures = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif', 'image/heic'];
@@ -14,8 +14,8 @@ type Context = { params: Promise<{ token: string; position: string }> };
 /** The original picture from the email, for the one person the check was sent to. */
 export async function GET(_request: Request, { params }: Context) {
   const { token, position } = await params;
-  const user = await getUser();
-  const found = user && (await findCheck(token, user.sub));
+  const signIn = await currentSignIn();
+  const found = signIn && (await findCheck(token, signIn));
   if (!found) return new Response(null, { status: 404 });
 
   const { db } = await database();

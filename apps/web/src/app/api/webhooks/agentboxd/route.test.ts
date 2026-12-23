@@ -12,6 +12,9 @@ beforeAll(async () => {
   vi.stubEnv('DATABASE_URL', testDb.url);
   vi.stubEnv('DATA_ENCRYPTION_KEY', randomBytes(32).toString('base64'));
   vi.stubEnv('AGENTBOXD_API_KEY', 'mr_test');
+  vi.stubEnv('SSOJET_DOMAIN', 'test.auth.ssojet.com');
+  vi.stubEnv('SSOJET_CLIENT_ID', 'cli_test');
+  vi.stubEnv('SSOJET_CLIENT_SECRET', 'secret');
   vi.stubEnv('AGENTBOXD_WEBHOOK_SECRET', secret);
 });
 

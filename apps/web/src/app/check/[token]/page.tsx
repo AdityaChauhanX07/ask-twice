@@ -1,9 +1,9 @@
 import { rupees } from '@ask-twice/core';
-import { requireUser } from '@ssojet/nextjs';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { type CheckAnswer, findCheck, isOpen, originalMessage } from '@/server/checks';
+import { loginUrl, requireSignIn } from '@/server/sign-in';
 import { answer } from './actions';
 
 // The address of this page is a secret, so it must not leak through links or search engines.
@@ -15,8 +15,23 @@ export const metadata: Metadata = {
 
 export default async function CheckPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const { sub } = await requireUser({ returnTo: `/check/${token}` });
-  const found = await findCheck(token, sub);
+  const path = `/check/${token}`;
+  const signIn = await requireSignIn(path);
+  if (!signIn.passkeyId) {
+    return (
+      <Shell title="Please use your passkey">
+        <p>
+          We couldn’t tell that you signed in with your passkey. A code from your email isn’t
+          enough, because anyone who can read your email could use it.
+        </p>
+        <a href={loginUrl(path)} className="mt-6 inline-block font-semibold underline">
+          Sign in again with your passkey
+        </a>
+      </Shell>
+    );
+  }
+
+  const found = await findCheck(token, signIn);
   if (!found) notFound();
 
   const { check, parent, claimed } = found;
