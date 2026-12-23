@@ -18,6 +18,7 @@ import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import type { Deps } from './deps.ts';
 import { ingest } from './ingest.ts';
 import type { InboundMessage } from './mail.ts';
+import { reconcile } from './reconcile.ts';
 import { send } from './send.ts';
 
 const dataKey = randomBytes(32);
@@ -165,4 +166,18 @@ test('an automatic reply from a parent does not open a case', async () => {
 
   expect(await database.db.$count(cases)).toBe(0);
   expect(await database.db.$count(messages)).toBe(1);
+});
+
+test('reconcile queues only recent mail we have not stored, once', async () => {
+  const seen = deliver();
+  await ingest(deps, { messageId: seen.id });
+  const missed = deliver();
+  deliver({ inbox_id: 'someone-elses-inbox' });
+  deliver({ created_at: '2020-01-01T00:00:00.000Z' });
+
+  await reconcile(deps);
+  await reconcile(deps);
+
+  const jobs = await boss.fetch('ingest', { batchSize: 10 });
+  expect(jobs.map((job) => job.data)).toEqual([{ messageId: missed.id }]);
 });
