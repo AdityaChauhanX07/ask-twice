@@ -8,14 +8,14 @@ Built for SyntaxHacks 2026.
 
 ## Status
 
-Working today: a parent's forward arrives through an Agentboxd inbox, opens a case and gets the "don't pay yet" reply in the same thread. The message, screenshots included, is then read by Gemma 3 4B, and the policy engine decides who has to look at it. Asking the relative is next.
+Working today: a parent's forward arrives through an Agentboxd inbox, opens a case and gets the "don't pay yet" reply in the same thread. The message, screenshots included, is then read by Gemma 3 4B, and the policy engine decides who has to look at it. If it names a relative, they get a link, sign in, see the original message and answer, and the parent is told what they said. Family setup, reminders and timeouts, and the guardian's view are next.
 
 ## Run it locally
 
 You need Node 22.18 or newer, pnpm, Docker, and Tesseract with its Hindi data (`apt install tesseract-ocr tesseract-ocr-hin`, or `brew install tesseract tesseract-lang`). The model takes about 3 GB of memory and, on a 4-core CPU, 25 to 45 seconds per message.
 
 ```sh
-cp .env.example .env    # then set DATA_ENCRYPTION_KEY and the Agentboxd keys
+cp .env.example .env    # then fill in the empty values
 pnpm install
 docker compose -f infra/docker-compose.yml up -d --wait   # downloads a 2.5 GB model the first time
 pnpm db:migrate
@@ -40,6 +40,7 @@ Some decisions worth knowing about:
 - **The model doesn't decide.** The policy engine does. It sends anything contradictory or suspicious to a guardian, and only the person named in a message can confirm it.
 - **Nothing invented is passed on.** The model sometimes completes an address that a screenshot cut off. An amount or destination is kept only if the message really contains it.
 - **Unread is not the same as harmless.** If a photo is too blurred to read, or the attachment is a PDF, the parent is asked to resend it. They are never told that nothing was asked.
+- **A link isn't enough to answer.** It works once, for 20 minutes, and only for the SSOJet account of the person it was sent to. Anyone else gets a 404 that doesn't say what the check is about.
 - **Replies are fixed templates.** Neither the model nor the forwarded message can put words in a reply to a parent.
 - **Message text is encrypted** with AES-256-GCM under a key kept outside the database. Job payloads and logs hold ids only.
 - **The audit log is append-only.** Events are hash-chained per family, and the role the app connects as has no `UPDATE` or `DELETE` on the table.
