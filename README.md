@@ -8,7 +8,7 @@ Built for SyntaxHacks 2026.
 
 ## Status
 
-Working today: a parent's forward arrives through an Agentboxd inbox, opens a case and gets the "don't pay yet" reply in the same thread. The message, screenshots included, is then read by Gemma 3 4B, and the policy engine decides who has to look at it. If it names a relative, they get a link, sign in, see the original message and answer, and the parent is told what they said. Family setup, reminders and timeouts, and the guardian's view are next.
+Working today: a parent's forward arrives through an Agentboxd inbox, opens a case and gets the "don't pay yet" reply in the same thread. The message, screenshots included, is then read by Gemma 3 4B, and the policy engine decides who has to look at it. If it names a relative, they get a link, sign in, see the original message and answer, and the parent is told what they said. After 10 minutes of silence the next contact is asked, and after 20 the parent is told it isn't confirmed. Family setup and the guardian's view are next.
 
 ## Run it locally
 
