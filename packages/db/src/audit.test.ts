@@ -1,5 +1,4 @@
 import { eq } from 'drizzle-orm';
-import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import {
   audit,
@@ -33,13 +32,6 @@ beforeEach(async () => {
 const record = (action: string, details = {}) =>
   database.db.transaction((tx) => audit(tx, { familyId, actor: 'system', action, details }));
 
-const asOwner = async (query: string, values: unknown[]) => {
-  const owner = new pg.Client(database.ownerUrl);
-  await owner.connect();
-  await owner.query(query, values);
-  await owner.end();
-};
-
 test('an untouched log verifies, including concurrent writes', async () => {
   await record('case.opened', { b: 1, a: 'x', nothing: null });
   await Promise.all(['one', 'two', 'three', 'four'].map((action) => record(action)));
@@ -55,12 +47,12 @@ test('finds an edited event and a deleted one', async () => {
     .where(eq(auditEvents.familyId, familyId))
     .orderBy(auditEvents.id);
 
-  await asOwner(`update audit_events set details = '{"edited": true}' where id = $1`, [
+  await database.asOwner(`update audit_events set details = '{"edited": true}' where id = $1`, [
     events[2]!.id,
   ]);
   expect(await findBrokenLink(database.db, familyId)).toBe(events[2]!.id);
 
-  await asOwner('delete from audit_events where id = $1', [events[1]!.id]);
+  await database.asOwner('delete from audit_events where id = $1', [events[1]!.id]);
   expect(await findBrokenLink(database.db, familyId)).toBe(events[2]!.id);
 });
 

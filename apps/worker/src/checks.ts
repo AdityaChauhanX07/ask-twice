@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   audit,
+  canAnswer,
   cases,
   checks,
   enqueue,
@@ -12,7 +13,7 @@ import {
   queueEmail,
   type Tx,
 } from '@ask-twice/db';
-import { and, asc, eq, isNotNull, notInArray } from 'drizzle-orm';
+import { and, asc, eq, notInArray, sql } from 'drizzle-orm';
 import type { Deps } from './deps.ts';
 
 const linkMinutes = 20;
@@ -21,15 +22,6 @@ const escalateMinutes = 10;
 const replyMinutes = 20;
 
 const minutesFromNow = (minutes: number) => new Date(Date.now() + minutes * 60_000);
-
-/** Contacts who can answer a check: active, with the passkey they joined with. */
-export const canAnswer = (familyId: string) =>
-  and(
-    eq(members.familyId, familyId),
-    eq(members.role, 'contact'),
-    eq(members.status, 'active'),
-    isNotNull(members.passkeyId),
-  );
 
 type Ask = { caseId: string; contact: typeof members.$inferSelect; sequence: number };
 
@@ -54,7 +46,10 @@ export async function ask({ boss, dataKey }: Deps, tx: Tx, { caseId, contact, se
   );
 }
 
-/** Asks the next contact, because the last one hasn't answered or wasn't sure. */
+/**
+ * Asks the next contact, because the last one hasn't answered or wasn't sure. After 0 checks that is
+ * the person a guardian recognised in the message.
+ */
 export async function escalate(deps: Deps, { caseId, after }: Jobs['escalate']) {
   await deps.db.transaction(async (tx) => {
     const current = await lockCase(tx, caseId);
@@ -68,10 +63,15 @@ export async function escalate(deps: Deps, { caseId, after }: Jobs['escalate']) 
       .select()
       .from(members)
       .where(and(canAnswer(current.familyId), notInArray(members.id, alreadyAsked)))
-      .orderBy(asc(members.priority), asc(members.createdAt))
+      .orderBy(
+        sql`${members.id} = ${current.claimedMemberId} desc`,
+        asc(members.priority),
+        asc(members.createdAt),
+      )
       .limit(1);
     if (next) {
       await ask(deps, tx, { caseId, contact: next, sequence: after + 1 });
+      if (after === 0) return;
       await audit(tx, {
         familyId: current.familyId,
         caseId,

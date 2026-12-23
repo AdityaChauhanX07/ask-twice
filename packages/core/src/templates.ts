@@ -135,21 +135,40 @@ export function renderUnverified(
   return { subject, text: letter[locale](parentName, text) };
 }
 
+/** Tells a parent that a guardian has seen the message and recognised a scam. */
+export function renderScam(locale: Locale, parentName: string, guardian: string): Email {
+  const { subject, text } = {
+    en: {
+      subject: 'Don’t pay. This is a scam',
+      text: `${guardian} looked at the message you forwarded and says it’s a scam. Don’t send money and don’t reply to that number.`,
+    },
+    hi: {
+      subject: 'पैसे मत भेजिए। यह धोखाधड़ी है',
+      text: `${guardian} ने आपका भेजा हुआ संदेश देखा और बताया कि यह धोखाधड़ी है। पैसे न भेजें और उस नंबर को जवाब न दें।`,
+    },
+  }[locale];
+  return { subject, text: letter[locale](parentName, text) };
+}
+
 /** Asks a guardian to step in when there is no relative we can safely ask. */
-export function renderReview(locale: Locale, guardian: string, parent: string): Email {
+export function renderReview(
+  locale: Locale,
+  guardian: string,
+  { parent, url }: { parent: string; url: string },
+): Email {
   return {
     en: {
       subject: `Please call ${parent} now`,
       text: letter.en(
         guardian,
-        `${parent} forwarded a message that we couldn’t check with one of your contacts. Please call ${parent} and look at it together. We’ve told them not to pay yet.`,
+        `${parent} forwarded a message that we couldn’t check with one of your contacts. We’ve told them not to pay yet.\n\nPlease call ${parent} and look at it together: ${url}`,
       ),
     },
     hi: {
       subject: `कृपया ${parent} को अभी फ़ोन करें`,
       text: letter.hi(
         guardian,
-        `${parent} ने एक संदेश भेजा है, जिसकी जांच हम आपके किसी संपर्क से नहीं कर पाए। कृपया ${parent} को फ़ोन करें और संदेश साथ में देखें। हमने उनसे अभी पैसे न भेजने को कहा है।`,
+        `${parent} ने एक संदेश भेजा है, जिसकी जांच हम आपके किसी संपर्क से नहीं कर पाए। हमने उनसे अभी पैसे न भेजने को कहा है।\n\nकृपया ${parent} को फ़ोन करें और संदेश साथ में देखें: ${url}`,
       ),
     },
   }[locale];
@@ -315,4 +334,5 @@ export type OutboundTemplate =
   | 'check'
   | 'unverified'
   | 'review'
+  | 'scam'
   | 'invite';
