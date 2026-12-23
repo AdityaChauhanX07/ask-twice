@@ -1,5 +1,5 @@
 import { bareAddress } from '@ask-twice/core';
-import type { Agentboxd, Message, Page } from 'agentboxd';
+import { type Agentboxd, DEFAULT_BASE_URL, type Message, type Page } from 'agentboxd';
 
 export type InboundMessage = Pick<
   Message,
@@ -29,17 +29,28 @@ type Reply = {
 export type Mail = {
   read(messageId: string): Promise<InboundMessage>;
   inbound(cursor?: string): Promise<Page<Pick<Message, 'id' | 'inbox_id' | 'created_at'>>>;
+  attachment(attachmentId: string): Promise<Buffer>;
   /** Returns the id of the message that went out. */
   reply(reply: Reply): Promise<string>;
 };
 
 // Agentboxd's workspace setting "Agents get only screened mail" has to be off: forwarded scams are
 // exactly what it holds back. With it on, held mail arrives without its text and can't be replied to.
-export function agentboxdMail(client: Agentboxd): Mail {
+export function agentboxdMail(client: Agentboxd, apiKey: string): Mail {
   return {
     read: (messageId) => client.messages.get(messageId),
 
     inbound: (cursor) => client.messages.listAll({ direction: 'inbound', limit: 100, cursor }),
+
+    // The SDK parses every response as JSON, so it can't download files.
+    async attachment(attachmentId) {
+      const res = await fetch(`${DEFAULT_BASE_URL}/v1/attachments/${attachmentId}`, {
+        headers: { authorization: `Bearer ${apiKey}` },
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (!res.ok) throw new Error(`attachment ${attachmentId}: HTTP ${res.status}`);
+      return Buffer.from(await res.arrayBuffer());
+    },
 
     async reply({ inboxId, messageId, to, subject, text, idempotencyKey }) {
       // Agentboxd answers to Reply-To, which whoever wrote the message controls. Only stay in the

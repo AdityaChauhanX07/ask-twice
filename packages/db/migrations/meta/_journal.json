@@ -15,6 +15,13 @@
       "when": 1798012472090,
       "tag": "0001_contact_relationship",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798013949919,
+      "tag": "0002_attachment_position",
+      "breakpoints": true
     }
   ]
 }

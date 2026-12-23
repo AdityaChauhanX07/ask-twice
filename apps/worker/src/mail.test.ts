@@ -25,7 +25,7 @@ function agentboxd(original: object) {
       return Response.json({ id: 'sent-1' }, { status: 202 });
     },
   });
-  return { mail: agentboxdMail(client), posts };
+  return { mail: agentboxdMail(client, 'mr_test'), posts };
 }
 
 test('replies in the thread', async () => {

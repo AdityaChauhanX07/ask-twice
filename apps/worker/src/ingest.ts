@@ -86,15 +86,14 @@ export async function ingest(
     if (!opensCase) return;
 
     // Withheld mail comes without its attachments, whatever the type says.
-    const images = (mailed.attachments ?? []).filter((file) =>
-      file.content_type.startsWith('image/'),
-    );
-    if (images.length > 0) {
+    const files = mailed.attachments ?? [];
+    if (files.length > 0) {
       await tx.insert(attachments).values(
-        images.map((image) => ({
+        files.map((file, position) => ({
           messageId: id,
-          providerAttachmentId: image.id,
-          contentType: image.content_type,
+          providerAttachmentId: file.id,
+          contentType: file.content_type,
+          position,
         })),
       );
     }
@@ -106,7 +105,7 @@ export async function ingest(
       caseId,
       actor: `member:${parent.id}`,
       action: 'case.opened',
-      details: { images: images.length },
+      details: { attachments: files.length },
     });
 
     const outboundId = randomUUID();
@@ -119,5 +118,6 @@ export async function ingest(
       idempotencyKey: `${caseId}:pause`,
     });
     await enqueue(boss, tx, 'send', { outboundId });
+    await enqueue(boss, tx, 'extract', { messageId: id });
   });
 }
