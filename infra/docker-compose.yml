@@ -1,0 +1,20 @@
+name: ask-twice
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: asktwice
+      POSTGRES_PASSWORD: asktwice
+      POSTGRES_DB: asktwice
+    ports:
+      - 127.0.0.1:5432:5432
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: pg_isready -U asktwice
+      interval: 2s
+      retries: 15
+
+volumes:
+  db:
