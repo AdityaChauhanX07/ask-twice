@@ -28,6 +28,19 @@ pnpm dev                # web on http://localhost:3000, plus the worker
 
 To receive real mail, turn off "Agents get only screened mail" in the Agentboxd workspace settings, since forwarded scams are what it holds back. Then register a webhook in Agentboxd for `message.received`, with the `envelope` payload, pointing at `/api/webhooks/agentboxd`. Without it, the worker still finds new mail by polling once a minute. Gmail files mail from Agentboxd's shared domain as spam, so the family page explains how to add a filter, and shows whether the parent has confirmed that our email reached them. Agentboxd's free plan has 10 inboxes, and each family uses one.
 
+## Deploy
+
+Everything runs on one Azure machine with 4 Arm cores and 8 GB of memory: Caddy for HTTPS, the web app, the worker, Postgres and the model. Only ports 80 and 443 are open.
+
+1. In Azure Cloud Shell, sign in to GitHub with `gh auth login`, clone this repository and run `infra/create-server.sh`. It prints the server's address.
+2. Point a DNS record at that address. In SSOJet, allow `https://<host>/auth/callback` as a redirect URL. In Agentboxd, register the webhook with `https://<host>/api/webhooks/agentboxd`.
+3. In the repository's Actions settings, add the variables `APP_HOST`, `SSOJET_DOMAIN` and `SSOJET_CLIENT_ID`, and the secrets `SSOJET_CLIENT_SECRET`, `AGENTBOXD_API_KEY` and `AGENTBOXD_WEBHOOK_SECRET`.
+4. Run the Deploy workflow. The first run downloads the model, so it takes longer.
+
+The workflow signs in to Azure with a token that GitHub issues for that run, so there's no server password or SSH key to keep. The database passwords and the encryption key are made on the server and never leave it. They are in `/opt/ask-twice/secrets.env`, and losing that file makes stored messages unreadable.
+
+The server turns itself off at 2 AM India time to save credit, and the next deploy starts it again. To keep it on, run `az vm auto-shutdown --resource-group ask-twice --name server --off`.
+
 ## How it fits together
 
 | Path | What it does |
@@ -36,6 +49,7 @@ To receive real mail, turn off "Agents get only screened mail" in the Agentboxd 
 | `apps/worker` | Background jobs: `ingest` opens the case, `extract` reads the message, `route` acts on the policy's decision, `send` delivers replies, `reconcile` finds mail the webhook missed |
 | `packages/core` | The model's output schema, the policy engine and every message template |
 | `packages/db` | Schema, migrations, job queues, encryption and the audit log |
+| `infra` | The containers, and the scripts that create the server and deploy to it |
 
 Some decisions worth knowing about:
 
