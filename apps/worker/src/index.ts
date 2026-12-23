@@ -1,0 +1,45 @@
+import { connect, type Jobs, jobQueue } from '@ask-twice/db';
+import { Agentboxd } from 'agentboxd';
+import { pino } from 'pino';
+import type { Deps } from './deps.ts';
+import { env } from './env.ts';
+import { ingest } from './ingest.ts';
+import { agentboxdMail } from './mail.ts';
+import { send } from './send.ts';
+
+const log = pino({ level: env.LOG_LEVEL });
+const { db, close } = connect(env.DATABASE_URL, (err) =>
+  log.error({ err }, 'database connection lost'),
+);
+const boss = jobQueue(env.DATABASE_URL);
+const mail = agentboxdMail(new Agentboxd({ apiKey: env.AGENTBOXD_API_KEY }));
+const deps: Deps = { db, boss, mail, log, dataKey: env.DATA_ENCRYPTION_KEY };
+
+function work<Q extends keyof Jobs>(
+  queue: Q,
+  handler: (deps: Deps, job: Jobs[Q]) => Promise<void>,
+) {
+  return boss.work<Jobs[Q]>(queue, { pollingIntervalSeconds: 1 }, async (jobs) => {
+    for (const { id, data, retryCount } of jobs) {
+      try {
+        await handler(deps, data);
+      } catch (err) {
+        log.error({ err, queue, job: id, retryCount }, 'job failed');
+        throw err;
+      }
+    }
+  });
+}
+
+boss.on('error', (err) => log.error({ err }, 'job queue error'));
+await boss.start();
+await work('ingest', ingest);
+await work('send', send);
+log.info('worker started');
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.once(signal, async () => {
+    await boss.stop();
+    await close();
+  });
+}
