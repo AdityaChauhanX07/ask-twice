@@ -2,9 +2,9 @@ import {
   contactRelationships,
   destinationKinds,
   locales,
+  type OutboundTemplate,
   requestTypes,
   routes,
-  type TemplateName,
 } from '@ask-twice/core';
 import { sql } from 'drizzle-orm';
 import {
@@ -214,8 +214,10 @@ export const outboundMessages = pgTable(
     memberId: uuid()
       .notNull()
       .references(() => members.id),
-    template: text().$type<TemplateName>().notNull(),
+    template: text().$type<OutboundTemplate>().notNull(),
     locale: locale().notNull(),
+    // The check this email asks about or reports on. Null for the replies that need neither.
+    checkId: uuid().references(() => checks.id, { onDelete: 'cascade' }),
     idempotencyKey: text().notNull().unique('outbound_messages_idempotency_key_key'),
     status: outboundStatus().notNull().default('queued'),
     providerMessageId: text(),
