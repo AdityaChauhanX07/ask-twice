@@ -125,6 +125,9 @@ export const attachments = pgTable(
       .references(() => messages.id, { onDelete: 'cascade' }),
     providerAttachmentId: text().notNull(),
     contentType: text().notNull(),
+    // Order in the email. Screenshots of one chat have to be read in sequence.
+    position: integer().notNull().default(0),
+    // Null until read, and for good if there is no legible text in it.
     ocrTextEnc: bytea(),
     ocrConfidence: real(),
   },

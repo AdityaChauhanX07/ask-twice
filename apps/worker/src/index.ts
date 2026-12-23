@@ -3,8 +3,11 @@ import { Agentboxd } from 'agentboxd';
 import { pino } from 'pino';
 import type { Deps } from './deps.ts';
 import { env } from './env.ts';
+import { extract } from './extract.ts';
 import { ingest } from './ingest.ts';
 import { agentboxdMail } from './mail.ts';
+import { llamaServer } from './model.ts';
+import { readImage } from './ocr.ts';
 import { reconcile } from './reconcile.ts';
 import { send } from './send.ts';
 
@@ -13,8 +16,9 @@ const { db, close } = connect(env.DATABASE_URL, (err) =>
   log.error({ err }, 'database connection lost'),
 );
 const boss = jobQueue(env.DATABASE_URL);
-const mail = agentboxdMail(new Agentboxd({ apiKey: env.AGENTBOXD_API_KEY }));
-const deps: Deps = { db, boss, mail, log, dataKey: env.DATA_ENCRYPTION_KEY };
+const mail = agentboxdMail(new Agentboxd({ apiKey: env.AGENTBOXD_API_KEY }), env.AGENTBOXD_API_KEY);
+const model = llamaServer(env.MODEL_URL);
+const deps: Deps = { db, boss, mail, model, readImage, log, dataKey: env.DATA_ENCRYPTION_KEY };
 
 function work<Q extends keyof Jobs>(
   queue: Q,
@@ -35,6 +39,7 @@ function work<Q extends keyof Jobs>(
 boss.on('error', (err) => log.error({ err }, 'job queue error'));
 await boss.start();
 await work('ingest', ingest);
+await work('extract', extract);
 await work('send', send);
 await work('reconcile', reconcile);
 await boss.schedule('reconcile', '* * * * *');

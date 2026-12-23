@@ -5,6 +5,7 @@ import type { Tx } from './client.ts';
 // Job payloads are ids only. Message text never goes through the queue tables.
 export type Jobs = {
   ingest: { messageId: string };
+  extract: { messageId: string };
   send: { outboundId: string };
   reconcile: Record<string, never>;
 };
@@ -18,6 +19,8 @@ export const queues: Record<keyof Jobs, Omit<Queue, 'name'>> = {
     retryBackoff: true,
     expireInSeconds: 60,
   },
+  // Reading screenshots and running a 4B model on a CPU can take a minute or two.
+  extract: { retryLimit: 3, retryDelay: 5, retryBackoff: true, expireInSeconds: 300 },
   send: { retryLimit: 8, retryDelay: 2, retryBackoff: true, expireInSeconds: 60 },
   // Runs every minute anyway, so a failed run is not worth retrying.
   reconcile: { retryLimit: 0, expireInSeconds: 50, deleteAfterSeconds: 3600 },

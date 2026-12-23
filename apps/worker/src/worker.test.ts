@@ -3,6 +3,7 @@ import {
   attachments,
   auditEvents,
   cases,
+  extractions,
   families,
   jobQueue,
   members,
@@ -14,8 +15,9 @@ import { testDatabase } from '@ask-twice/db/testing';
 import { eq } from 'drizzle-orm';
 import type { PgBoss } from 'pg-boss';
 import { pino } from 'pino';
-import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Deps } from './deps.ts';
+import { extract } from './extract.ts';
 import { ingest } from './ingest.ts';
 import type { InboundMessage } from './mail.ts';
 import { reconcile } from './reconcile.ts';
@@ -33,6 +35,9 @@ let mum: typeof members.$inferSelect;
 
 const mailbox = new Map<string, InboundMessage>();
 const reply = vi.fn<Deps['mail']['reply']>(async () => randomUUID());
+const attachment = vi.fn<Deps['mail']['attachment']>(async (id) => Buffer.from(id));
+const askModel = vi.fn<Deps['model']['extract']>();
+const readImage = vi.fn<Deps['readImage']>();
 
 beforeAll(async () => {
   database = await testDatabase();
@@ -47,7 +52,10 @@ beforeAll(async () => {
       read: async (id) => mailbox.get(id)!,
       inbound: async () => ({ data: [...mailbox.values()], next_cursor: null }),
       reply,
+      attachment,
     },
+    model: { extract: askModel },
+    readImage,
   };
 });
 
@@ -58,7 +66,8 @@ afterAll(async () => {
 
 beforeEach(async () => {
   mailbox.clear();
-  reply.mockClear();
+  for (const mock of [reply, attachment]) mock.mockClear();
+  for (const mock of [askModel, readImage]) mock.mockReset();
   await database.db.delete(families);
   await database.db.execute('delete from pgboss.job');
 
@@ -110,8 +119,9 @@ test('a parent’s forward opens a case and is answered with the pause reply', a
   const [stored] = await database.db.select().from(messages);
   expect(stored).toMatchObject({ senderId: mum.id, withheld: false });
   expect(unseal(stored!.rawTextEnc!, stored!.id, dataKey)).toBe(scam);
-  expect(await database.db.select().from(attachments)).toMatchObject([
+  expect(await database.db.select().from(attachments).orderBy(attachments.position)).toMatchObject([
     { providerAttachmentId: 'a1' },
+    { providerAttachmentId: 'a2' },
   ]);
 
   const [job] = await boss.fetch<{ outboundId: string }>('send');
@@ -192,4 +202,92 @@ test('reconcile queues only recent mail we have not stored, once', async () => {
 
   const jobs = await boss.fetch('ingest', { batchSize: 10 });
   expect(jobs.map((job) => job.data)).toEqual([{ messageId: missed.id }]);
+});
+
+describe('reading a message', () => {
+  const claim = {
+    request_type: 'money',
+    claimed_identity: { relationship: 'son', name: 'Rohan' },
+    amount: 20000,
+    currency: 'INR',
+    destination: { kind: 'upi', value: 'rohan.k@examplebank' },
+    signals: {
+      new_number: true,
+      urgency: true,
+      secrecy: false,
+      emotional_pressure: false,
+      instructions_to_ai: false,
+    },
+    language: 'hinglish',
+    route: 'trusted_contact',
+  };
+  const answers = (reply: string) => askModel.mockResolvedValue({ version: 'gemma-test', reply });
+  const file = (id: string, content_type: string) => ({ id, content_type });
+
+  async function ingestAndTakeJob(overrides: Partial<InboundMessage> = {}) {
+    await ingest(deps, { messageId: deliver(overrides).id });
+    const [job] = await boss.fetch<{ messageId: string }>('extract');
+    return job!.data;
+  }
+
+  test('the model’s answer is stored with its version', async () => {
+    answers(JSON.stringify(claim));
+    await extract(deps, await ingestAndTakeJob());
+
+    expect(askModel).toHaveBeenCalledExactlyOnceWith(scam);
+    expect(await database.db.select().from(extractions)).toMatchObject([
+      { modelVersion: 'gemma-test', output: claim, schemaValid: true },
+    ]);
+  });
+
+  test.each([
+    ['cut off', '{"request_type":"mon', null],
+    ['off the schema', '{"request_type":"none"}', { request_type: 'none' }],
+  ])('an answer that is %s is kept but marked invalid', async (_, reply, output) => {
+    answers(reply);
+    await extract(deps, await ingestAndTakeJob());
+
+    expect(await database.db.select().from(extractions)).toMatchObject([
+      { output, schemaValid: false },
+    ]);
+  });
+
+  test('screenshots are read in order, and what we can’t read is left marked as unread', async () => {
+    answers(JSON.stringify(claim));
+    readImage.mockImplementation(async (image) =>
+      image.toString() === 'blurred' ? null : { text: `text of ${image}`, confidence: 93 },
+    );
+    const attached = [
+      file('second', 'image/png'),
+      file('invoice', 'application/pdf'),
+      file('blurred', 'image/jpeg'),
+      file('first', 'image/png'),
+    ] as InboundMessage['attachments'];
+    await extract(deps, await ingestAndTakeJob({ text: '', attachments: attached }));
+
+    expect(askModel).toHaveBeenCalledExactlyOnceWith('text of second\n\ntext of first');
+    const stored = await database.db.select().from(attachments).orderBy(attachments.position);
+    expect(stored.map((row) => row.ocrTextEnc !== null)).toEqual([true, false, false, true]);
+    expect(stored[0]!.ocrTextEnc!.includes('text of second')).toBe(false);
+  });
+
+  test('a retry after the model was down does not read the screenshot again', async () => {
+    readImage.mockResolvedValue({ text: scam, confidence: 93 });
+    askModel.mockRejectedValueOnce(new Error('model server: HTTP 503'));
+    const attached = [file('shot', 'image/png')] as InboundMessage['attachments'];
+    const job = await ingestAndTakeJob({ text: '', attachments: attached });
+
+    await expect(extract(deps, job)).rejects.toThrow('503');
+    answers(JSON.stringify(claim));
+    await extract(deps, job);
+
+    expect(attachment).toHaveBeenCalledExactlyOnceWith('shot');
+    expect(askModel).toHaveBeenLastCalledWith(scam);
+    expect(await database.db.$count(extractions)).toBe(1);
+  });
+
+  test('with nothing to read, the model is not asked', async () => {
+    await extract(deps, await ingestAndTakeJob({ text: ' ' }));
+    expect(askModel).not.toHaveBeenCalled();
+  });
 });
