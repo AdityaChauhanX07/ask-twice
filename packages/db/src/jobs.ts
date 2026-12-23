@@ -8,6 +8,9 @@ export type Jobs = {
   route: { messageId: string };
   extract: { messageId: string };
   send: { outboundId: string };
+  /** `after` is the check that went unanswered. */
+  escalate: { caseId: string; after: number };
+  timeout: { caseId: string };
   reconcile: Record<string, never>;
 };
 
@@ -32,6 +35,8 @@ export const queues: Record<keyof Jobs, Omit<Queue, 'name'>> = {
     deadLetter: 'route',
   },
   send: { retryLimit: 8, retryDelay: 2, retryBackoff: true, expireInSeconds: 60 },
+  escalate: { retryLimit: 8, retryDelay: 2, retryBackoff: true, expireInSeconds: 60 },
+  timeout: { retryLimit: 8, retryDelay: 2, retryBackoff: true, expireInSeconds: 60 },
   // Runs every minute anyway, so a failed run is not worth retrying.
   reconcile: { retryLimit: 0, expireInSeconds: 50, deleteAfterSeconds: 3600 },
 };
@@ -42,8 +47,14 @@ export function jobQueue(connectionString: string, options?: ConstructorOptions)
 }
 
 /** Queues a job that exists only if the transaction commits. */
-export function enqueue<Q extends keyof Jobs>(boss: PgBoss, tx: Tx, queue: Q, job: Jobs[Q]) {
-  return boss.send(queue, job, { db: fromDrizzle(tx, sql) });
+export function enqueue<Q extends keyof Jobs>(
+  boss: PgBoss,
+  tx: Tx,
+  queue: Q,
+  job: Jobs[Q],
+  options?: { startAfter: Date },
+) {
+  return boss.send(queue, job, { ...options, db: fromDrizzle(tx, sql) });
 }
 
 export function enqueueIngest(boss: PgBoss, messageId: string) {
