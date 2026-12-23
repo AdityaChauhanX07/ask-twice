@@ -149,6 +149,11 @@ test('"nothing asked" is never said when part of the message went unread', () =>
 
 test.each([
   'Update your KYC today: https://bank.example/kyc',
+  'I lost my card, can you send me some money? I will explain later',
+  'I need R1200, make it cashsend or eWallet on my number',
+  'urgently need $1,000 to get back home',
+  'For VIP tasks you deposit 5,000 and get more back',
+  'A/c.no: 000111222333\nIFSC.code: EXMP0000001',
   'rohan.k@examplebank pe bhej do',
   'Send it to rohan@examplebank.',
   '₹500 chahiye',
@@ -169,6 +174,7 @@ test.each([
   'Train 12951 se aa raha hun, 6 baje pahunchunga',
   'Mail me at rohan@example.com',
   'कल घर आ रहा हूं',
+  'New Instagram account\nHello, how are you?',
 ])('sees no request in "%s"', (text) => {
   expect(looksLikeRequest(text)).toBe(false);
 });

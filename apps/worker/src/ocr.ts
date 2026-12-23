@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import sharp from 'sharp';
 
-// Pictures without text come out as a few low-confidence words. Real screenshots score above 90.
+// Pictures without text score up to 56. Real chat screenshots, wallpaper and all, start around 75.
 const minConfidence = 60;
 
 export type Reading = { text: string; confidence: number };
@@ -41,7 +41,7 @@ export async function readImage(image: Buffer): Promise<Reading | null> {
 
 function tesseract(png: Buffer): Promise<string> {
   return new Promise((resolve, reject) => {
-    const args = ['stdin', 'stdout', '-l', 'eng+hin', '--psm', '6', 'tsv'];
+    const args = ['stdin', 'stdout', '-l', 'eng+hin', '--psm', '4', 'tsv'];
     // Its threads spin while they wait, which is far slower than one thread on a busy machine.
     const options = { timeout: 30_000, env: { ...process.env, OMP_THREAD_LIMIT: '1' } };
     const child = execFile('tesseract', args, options, (err, stdout) =>

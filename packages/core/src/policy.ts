@@ -101,15 +101,21 @@ function sharesFirstName(claimed: string, contact: string): boolean {
   return words(claimed).includes(words(contact)[0] ?? '');
 }
 
+const moneyWords = [
+  'money|cash\\w*|pay|paying|payments?|deposit|transfer|refund|fees?|loan|borrow|lend|rupees?|rupaye|pais[ae]',
+  'e-?wallet|wallet|upi|paytm|gpay|phonepe|usdt|crypto|bitcoin|gift ?cards?|vouchers?',
+  'bank details|account (?:no|number|name|details)|a/c|ifsc|otp|pin|cvv|password',
+];
 const requestPatterns = [
-  /https?:\/\/|\bwww\.|\b(?:bit\.ly|wa\.me|t\.me)\//i,
+  new RegExp(`\\b(?:${moneyWords.join('|')})\\b`, 'i'),
+  /पैस|रुप|उधार|खाता|बैंक|ओटीपी|पासवर्ड/,
   // A UPI ID is an email address without the dot: rohan.k@bank.
   /[\w.-]+@[a-z]{2,}\b(?![.-]\w)/i,
-  /(?:₹|\brs\.?|\binr)\s*\d/i,
-  /\d\s*(?:\/-|rs\b|rupees?\b|rupa?ye\b|k\b|ha[zj]aa?r\b|lakhs?\b|रुप|हज़ार|हजार|लाख)/i,
-  /\d{3}[^.!?।\n]*(?:\bbhej|\bsend\b|\btransfer\b|\bpay\b|भेज)/i,
-  /(?:\bbhej|\bsend\b|\btransfer\b|\bpay\b|भेज)[^.!?।\n]*\d{3}/i,
-  /\botp\b|ओटीपी/i,
+  /https?:\/\/|\bwww\.|\b(?:bit\.ly|wa\.me|t\.me)\//i,
+  /(?:[₹$€£]|\brs\.?|\binr)\s*\d/i,
+  /\d\s*(?:\/-|rs\b|k\b|ha[zj]aa?r\b|lakhs?\b|हज़ार|हजार|लाख)/i,
+  /\d{3}[^.!?।\n]*(?:\bbhej|\bsend\b|भेज)/i,
+  /(?:\bbhej|\bsend\b|भेज)[^.!?।\n]*\d{3}/i,
 ];
 
 /**
