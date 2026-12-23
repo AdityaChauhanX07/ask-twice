@@ -10,7 +10,7 @@ export type Contact = {
   priority: number;
 };
 
-type Forwarded = {
+type Forwarded<C extends Contact> = {
   text: string;
   /** True when an attachment is something we can't read: a blurred photo, a PDF, a voice note. */
   partlyUnread: boolean;
@@ -19,7 +19,7 @@ type Forwarded = {
   /** Null when no model gave a valid answer. */
   extraction: Extraction | null;
   /** Contacts who can answer a check today: active, with a passkey. */
-  contacts: Contact[];
+  contacts: C[];
 };
 
 export type ReviewReason =
@@ -31,19 +31,19 @@ export type ReviewReason =
   | 'no_match'
   | 'ambiguous_match';
 
-export type Decision =
+export type Decision<C extends Contact = Contact> =
   /** `ask` starts with the person the message claims to be, then the others by priority. */
-  | { route: 'trusted_contact'; ask: [Contact, ...Contact[]] }
+  | { route: 'trusted_contact'; ask: [C, ...C[]] }
   | { route: 'guardian_review'; reason: ReviewReason }
   | { route: 'none_needed' | 'unreadable'; reply: TemplateName };
 
-const review = (reason: ReviewReason): Decision => ({ route: 'guardian_review', reason });
+const review = (reason: ReviewReason) => ({ route: 'guardian_review', reason }) as const;
 
 /**
  * Decides what happens to a forwarded message. The model's answer is one input. When it conflicts
  * with anything else we know, the message goes to a person.
  */
-export function decide(forwarded: Forwarded): Decision {
+export function decide<C extends Contact>(forwarded: Forwarded<C>): Decision<C> {
   const { text, partlyUnread, labels, extraction, contacts } = forwarded;
   const labelled = (...names: string[]) => names.some((name) => labels.includes(name));
 
@@ -78,10 +78,10 @@ export function decide(forwarded: Forwarded): Decision {
   return { route: 'trusted_contact', ask: [claimed, ...others] };
 }
 
-function findClaimed(
+function findClaimed<C extends Contact>(
   { relationship, name }: Extraction['claimed_identity'],
-  contacts: Contact[],
-): Contact | 'not_family' | 'no_match' | 'ambiguous_match' {
+  contacts: C[],
+): C | 'not_family' | 'no_match' | 'ambiguous_match' {
   if (relationship === 'bank' || relationship === 'police' || relationship === 'company') {
     return 'not_family';
   }
