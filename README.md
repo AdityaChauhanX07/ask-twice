@@ -39,7 +39,7 @@ Everything runs on one Azure machine with 4 Arm cores and 8 GB of memory: Caddy 
 
 The workflow signs in to Azure with a token that GitHub issues for that run, so there's no server password or SSH key to keep. The database passwords and the encryption key are made on the server and never leave it. They are in `/opt/ask-twice/secrets.env`, and losing that file makes stored messages unreadable.
 
-To save credit, the Stop the server workflow turns it off, and it also turns itself off at 2 AM India time. The next deploy starts it again. To keep it on overnight, run `az vm auto-shutdown --resource-group ask-twice --name server --off`.
+The server's hours are planned around a student credit of $100. It turns itself off at 11 PM India time, and a deploy starts it again. The Server hours workflow starts it every morning of the pilot, January 4 to 15, and keeps it on day and night from January 16 until judging ends. The same workflow can be run by hand to stop it, or to keep it on.
 
 ## How it fits together
 

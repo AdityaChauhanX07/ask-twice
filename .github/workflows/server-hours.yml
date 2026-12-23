@@ -1,0 +1,55 @@
+name: Server hours
+
+# The student credit doesn't cover a server that is always on, so before submission it's off at
+# night, switched off by its own auto-shutdown. Cron times are UTC, 5:30 behind India.
+on:
+  schedule:
+    - cron: 11 3 4-15 1 * # Pilot: on from 8:41 AM
+    - cron: 11 3 16-30 1 * # Submission and judging: on day and night
+    - cron: 30 6 31 1 * # Judging is over
+  workflow_dispatch:
+    inputs:
+      hours:
+        type: choice
+        options: [stop, daytime, always]
+
+permissions:
+  id-token: write
+
+concurrency: deploy
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      AZURE_DEFAULTS_GROUP: ask-twice
+    steps:
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - env:
+          HOURS: ${{ inputs.hours || github.event.schedule }}
+        run: |
+          case "$HOURS" in
+            daytime | '11 3 4-15 1 *')
+              az vm start --name server
+              az vm auto-shutdown --name server --time 1730 --output none \
+                --location "$(az vm show --name server --query location --output tsv)"
+              ;;
+            always | '11 3 16-30 1 *')
+              az vm auto-shutdown --name server --off
+              az vm start --name server
+              ;;
+            stop | '30 6 31 1 *')
+              # Shutting down isn't enough: Azure charges until the server is deallocated.
+              az vm deallocate --name server
+              ;;
+            *)
+              echo "No such hours: $HOURS" >&2
+              exit 1
+              ;;
+          esac
+          az vm show --name server --show-details --query powerState --output tsv

@@ -44,8 +44,8 @@ if ! az vm show --resource-group $group --name $vm --output none 2>/dev/null; th
 fi
 az vm open-port --resource-group $group --name $vm --port 80,443 --output none
 
-# Off at 2 AM India time, in case nobody ran the stop workflow. A deploy starts it again.
-az vm auto-shutdown --resource-group $group --name $vm --location "$location" --time 2030 \
+# Off at 11 PM India time. A deploy or the server-hours workflow starts it again.
+az vm auto-shutdown --resource-group $group --name $vm --location "$location" --time 1730 \
   --output none
 
 echo 'Letting the deploy workflow manage the server.'
