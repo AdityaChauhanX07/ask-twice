@@ -1,3 +1,4 @@
+import { westernDigits } from './claim.ts';
 import type { contactRelationships, Extraction } from './extraction.ts';
 import { turnMarker } from './prompt.ts';
 import type { TemplateName } from './templates.ts';
@@ -123,7 +124,7 @@ const requestPatterns = [
  * Missing one could cost the parent their money.
  */
 export function looksLikeRequest(text: string): boolean {
-  const digits = text.replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x0966));
+  const digits = westernDigits(text);
   return requestPatterns.some((pattern) => pattern.test(digits));
 }
 
