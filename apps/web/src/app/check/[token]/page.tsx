@@ -3,7 +3,7 @@ import { requireUser } from '@ssojet/nextjs';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { type CheckAnswer, findCheck, originalMessage } from '@/server/checks';
+import { type CheckAnswer, findCheck, isOpen, originalMessage } from '@/server/checks';
 import { answer } from './actions';
 
 // The address of this page is a secret, so it must not leak through links or search engines.
@@ -19,10 +19,11 @@ export default async function CheckPage({ params }: { params: Promise<{ token: s
   const found = await findCheck(token, sub);
   if (!found) notFound();
 
-  const { check, parent } = found;
+  const { check, parent, claimed } = found;
   const claim = found.case;
+  const isThem = claimed.id === check.memberId;
   if (check.answer) return <Answered answer={check.answer} parent={parent.name} />;
-  if (check.expiresAt < new Date() || claim.state !== 'checking') {
+  if (check.expiresAt < new Date() || !isOpen(claim)) {
     return (
       <Shell title="This check has closed">
         <p>
@@ -36,8 +37,11 @@ export default async function CheckPage({ params }: { params: Promise<{ token: s
   const { text, screenshots } = await originalMessage(found);
   const amount = claim.amountPaise === null ? null : rupees(claim.amountPaise);
   return (
-    <Shell title={`Did you send this to ${parent.name}?`}>
-      <p>{parent.name} got this message. It says it’s from you.</p>
+    <Shell title={`Did ${isThem ? 'you' : claimed.name} send this to ${parent.name}?`}>
+      <p>
+        {parent.name} got this message. It says it’s from {isThem ? 'you' : claimed.name}.
+        {!isThem && ` We haven’t been able to confirm it with ${claimed.name}.`}
+      </p>
       <figure className="mt-6 rounded-lg border border-line p-4">
         <figcaption className="text-base text-muted">What {parent.name} forwarded</figcaption>
         {text && <p className="mt-2 whitespace-pre-wrap break-words">{text}</p>}
@@ -80,15 +84,23 @@ export default async function CheckPage({ params }: { params: Promise<{ token: s
 
       <form action={answer.bind(null, token)} className="mt-8 grid gap-3">
         <AnswerButton answer="no" className="bg-stop text-white">
-          No, I didn’t send this
+          {isThem ? 'No, I didn’t send this' : `No, ${claimed.name} didn’t send this`}
         </AnswerButton>
-        <AnswerButton answer="yes" className="border-2 border-ink">
-          Yes, I sent exactly this
-        </AnswerButton>
+        {isThem && (
+          <AnswerButton answer="yes" className="border-2 border-ink">
+            Yes, I sent exactly this
+          </AnswerButton>
+        )}
         <AnswerButton answer="not_sure" className="text-muted underline">
           I’m not sure
         </AnswerButton>
       </form>
+      {!isThem && (
+        <p className="mt-6 text-muted">
+          Only {claimed.name} can say yes. If you can reach them, ask them to open the link we
+          emailed them.
+        </p>
+      )}
     </Shell>
   );
 }

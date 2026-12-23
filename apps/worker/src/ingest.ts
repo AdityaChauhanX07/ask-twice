@@ -9,17 +9,16 @@ import {
   type Jobs,
   members,
   messages,
-  outboundMessages,
+  queueEmail,
   seal,
 } from '@ask-twice/db';
 import { and, eq } from 'drizzle-orm';
+import { scheduleTimeout } from './checks.ts';
 import type { Deps } from './deps.ts';
 
 /** Stores a new message and, if a parent sent it, opens a case and queues the pause reply. */
-export async function ingest(
-  { db, boss, mail, log, dataKey }: Deps,
-  { messageId }: Jobs['ingest'],
-) {
+export async function ingest(deps: Deps, { messageId }: Jobs['ingest']) {
+  const { db, boss, mail, log, dataKey } = deps;
   const mailed = await mail.read(messageId);
   const [family] = await db
     .select()
@@ -108,16 +107,8 @@ export async function ingest(
       details: { attachments: files.length },
     });
 
-    const outboundId = randomUUID();
-    await tx.insert(outboundMessages).values({
-      id: outboundId,
-      caseId,
-      memberId: parent.id,
-      template: 'pause',
-      locale: parent.locale,
-      idempotencyKey: `${caseId}:pause`,
-    });
-    await enqueue(boss, tx, 'send', { outboundId });
+    await queueEmail(boss, tx, { caseId, template: 'pause', to: parent });
     await enqueue(boss, tx, 'extract', { messageId: id });
+    await scheduleTimeout(deps, tx, caseId);
   });
 }

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { settle } from '@ask-twice/core';
 import {
   attachments,
@@ -10,7 +9,7 @@ import {
   hashToken,
   members,
   messages,
-  outboundMessages,
+  queueEmail,
   unseal,
   users,
 } from '@ask-twice/db';
@@ -22,18 +21,26 @@ import { env } from './env';
 export type CheckAnswer = (typeof checkAnswer.enumValues)[number];
 
 const parents = alias(members, 'parents');
+const claimedMembers = alias(members, 'claimed');
 
 /** The check behind a link, if it was sent to the person who is signed in. */
 export async function findCheck(token: string, sub: string) {
   const { db } = await database();
   const [found] = await db
-    .select({ check: checks, case: cases, message: messages, parent: parents })
+    .select({
+      check: checks,
+      case: cases,
+      message: messages,
+      parent: parents,
+      claimed: claimedMembers,
+    })
     .from(checks)
     .innerJoin(members, eq(members.id, checks.memberId))
     .innerJoin(users, eq(users.id, members.userId))
     .innerJoin(cases, eq(cases.id, checks.caseId))
     .innerJoin(messages, eq(messages.id, cases.messageId))
     .innerJoin(parents, eq(parents.id, messages.senderId))
+    .innerJoin(claimedMembers, eq(claimedMembers.id, cases.claimedMemberId))
     .where(
       and(
         eq(checks.tokenHash, hashToken(token)),
@@ -45,6 +52,10 @@ export async function findCheck(token: string, sub: string) {
 }
 
 type Found = NonNullable<Awaited<ReturnType<typeof findCheck>>>;
+
+// A late answer still counts: the parent has only been told that we couldn't confirm it.
+export const isOpen = ({ state }: Pick<Found['case'], 'state'>) =>
+  state === 'checking' || state === 'unverified';
 
 /** The forwarded message as the parent got it: its own text and which attachments are pictures. */
 export async function originalMessage({ message }: Found) {
@@ -72,7 +83,7 @@ export async function answerCheck(token: string, sub: string, answer: CheckAnswe
   return db.transaction(async (tx) => {
     // Two relatives can answer at the same moment. The lock makes the second see the first.
     const [current] = await tx.select().from(cases).where(eq(cases.id, check.caseId)).for('update');
-    if (current?.state !== 'checking' || !current.claimedMemberId) return false;
+    if (!current?.claimedMemberId || !isOpen(current)) return false;
 
     const recorded = await tx
       .update(checks)
@@ -95,23 +106,21 @@ export async function answerCheck(token: string, sub: string, answer: CheckAnswe
       answers.flatMap((row) => (row.answer ? { contactId: row.memberId, answer: row.answer } : [])),
       current.claimedMemberId,
     );
-    if (outcome === 'waiting') return true;
+    if (outcome === 'waiting') {
+      await enqueue(boss, tx, 'escalate', { caseId: current.id, after: check.sequence });
+      return true;
+    }
 
     await tx
       .update(cases)
       .set({ state: outcome, closedAt: new Date() })
       .where(eq(cases.id, current.id));
-    const outboundId = randomUUID();
-    await tx.insert(outboundMessages).values({
-      id: outboundId,
+    await queueEmail(boss, tx, {
       caseId: current.id,
-      memberId: parent.id,
       template: outcome,
-      locale: parent.locale,
       checkId: check.id,
-      idempotencyKey: `${current.id}:${outcome}`,
+      to: parent,
     });
-    await enqueue(boss, tx, 'send', { outboundId });
     return true;
   });
 }

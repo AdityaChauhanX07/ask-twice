@@ -64,17 +64,18 @@ export function rupees(paise: number): string {
   }).format(paise / 100);
 }
 
-type Verdict = { relative: string } & Claim;
+/** `relative` answered. `claimed` is who the message says it's from, usually the same person. */
+type Verdict = { relative: string; claimed: string } & Claim;
 
 const verdicts = {
   denied: {
-    en: ({ relative }) => ({
-      subject: `Don’t pay. ${relative} did not send this`,
-      text: `${relative} says they did NOT send this. It looks like a scam. Don’t send money and don’t reply to that number.`,
+    en: ({ relative, claimed }) => ({
+      subject: `Don’t pay. ${claimed} did not send this`,
+      text: `${relative} says ${relative === claimed ? 'they' : claimed} did NOT send this. It looks like a scam. Don’t send money and don’t reply to that number.`,
     }),
-    hi: ({ relative }) => ({
-      subject: `पैसे मत भेजिए। यह ${relative} ने नहीं भेजा`,
-      text: `${relative} ने बताया कि यह संदेश उन्होंने नहीं भेजा। यह धोखाधड़ी लगती है। पैसे न भेजें और उस नंबर को जवाब न दें।`,
+    hi: ({ relative, claimed }) => ({
+      subject: `पैसे मत भेजिए। यह ${claimed} ने नहीं भेजा`,
+      text: `${relative} ने बताया कि यह संदेश ${relative === claimed ? 'उन्होंने' : `${claimed} ने`} नहीं भेजा। यह धोखाधड़ी लगती है। पैसे न भेजें और उस नंबर को जवाब न दें।`,
     }),
   },
   // Covers what the relative confirmed and nothing else, and never calls the payment safe.
@@ -115,6 +116,45 @@ export function renderVerdict(
   return { subject, text: letter[locale](parentName, text) };
 }
 
+/** Tells a parent that nobody could say. `claimed` is null when we never knew whom to ask. */
+export function renderUnverified(
+  locale: Locale,
+  parentName: string,
+  claimed: string | null,
+): Email {
+  const { subject, text } = {
+    en: {
+      subject: 'Don’t pay. We couldn’t confirm this',
+      text: `We couldn’t confirm this message with ${claimed ?? 'your family'}. Don’t send money until you have spoken to ${claimed ?? 'them'} on the number you’ve always used. If your family has a code word, ask the caller for it.`,
+    },
+    hi: {
+      subject: 'पैसे मत भेजिए। पुष्टि नहीं हो पाई',
+      text: `हम ${claimed ?? 'आपके परिवार'} से इस संदेश की पुष्टि नहीं कर पाए। जब तक आप ${claimed ?? 'परिवार'} से उनके पुराने नंबर पर बात न कर लें, तब तक पैसे न भेजें। अगर आपके परिवार का कोई कोड वर्ड है, तो फ़ोन करने वाले से वह पूछें।`,
+    },
+  }[locale];
+  return { subject, text: letter[locale](parentName, text) };
+}
+
+/** Asks a guardian to step in when there is no relative we can safely ask. */
+export function renderReview(locale: Locale, guardian: string, parent: string): Email {
+  return {
+    en: {
+      subject: `Please call ${parent} now`,
+      text: letter.en(
+        guardian,
+        `${parent} forwarded a message that we couldn’t check with one of your contacts. Please call ${parent} and look at it together. We’ve told them not to pay yet.`,
+      ),
+    },
+    hi: {
+      subject: `कृपया ${parent} को अभी फ़ोन करें`,
+      text: letter.hi(
+        guardian,
+        `${parent} ने एक संदेश भेजा है, जिसकी जांच हम आपके किसी संपर्क से नहीं कर पाए। कृपया ${parent} को फ़ोन करें और संदेश साथ में देखें। हमने उनसे अभी पैसे न भेजने को कहा है।`,
+      ),
+    },
+  }[locale];
+}
+
 const asks: Record<Extraction['request_type'], Record<Locale, string>> = {
   money: { en: 'It asks for money.', hi: 'उसमें पैसे मांगे गए हैं।' },
   otp_or_code: { en: 'It asks for a code.', hi: 'उसमें कोड मांगा गया है।' },
@@ -123,29 +163,38 @@ const asks: Record<Extraction['request_type'], Record<Locale, string>> = {
   none: { en: '', hi: '' },
 };
 
-/** Asks a relative whether they sent something. The details stay behind the sign-in. */
+type Check = {
+  parent: string;
+  /** Who the message says it's from, when that isn't the person we're writing to. */
+  claimed: string | null;
+  requestType: keyof typeof asks;
+  url: string;
+};
+
+/** Asks a relative about a message. The details stay behind the sign-in. */
 export function renderCheck(
   locale: Locale,
   relative: string,
-  { parent, requestType, url }: { parent: string; requestType: keyof typeof asks; url: string },
+  { parent, claimed, requestType, url }: Check,
 ): Email {
   const ask = asks[requestType][locale];
   return {
     en: {
-      subject: `Did you send this to ${parent}?`,
+      subject: `Did ${claimed ?? 'you'} send this to ${parent}?`,
       text: letter.en(
         relative,
-        `${parent} got a message that says it is from you. ${ask}\n\nSee it and answer with your passkey: ${url}\n\nThe link works once and expires in 20 minutes. We never ask you for a code or a payment.`,
+        `${parent} got a message that says it is from ${claimed ?? 'you'}. ${ask}${claimed ? ` We haven’t been able to confirm it with ${claimed}.` : ''}\n\nSee it and answer with your passkey: ${url}\n\nThe link works once and expires in 20 minutes. We never ask you for a code or a payment.`,
       ),
     },
     hi: {
-      subject: `क्या यह संदेश ${parent} को आपने भेजा है?`,
+      subject: `क्या यह संदेश ${parent} को ${claimed ? `${claimed} ने` : 'आपने'} भेजा है?`,
       text: letter.hi(
         relative,
-        `${parent} को एक संदेश मिला है, जिसमें लिखा है कि वह आपने भेजा है। ${ask}\n\nसंदेश देखें और अपनी पासकी से जवाब दें: ${url}\n\nयह लिंक एक बार चलता है और 20 मिनट में बंद हो जाता है। हम आपसे कभी कोड या पैसे नहीं मांगते।`,
+        `${parent} को एक संदेश मिला है, जिसमें लिखा है कि वह ${claimed ? `${claimed} ने` : 'आपने'} भेजा है। ${ask}${claimed ? ` हम ${claimed} से इसकी पुष्टि नहीं कर पाए हैं।` : ''}\n\nसंदेश देखें और अपनी पासकी से जवाब दें: ${url}\n\nयह लिंक एक बार चलता है और 20 मिनट में बंद हो जाता है। हम आपसे कभी कोड या पैसे नहीं मांगते।`,
       ),
     },
   }[locale];
 }
 
-export type OutboundTemplate = TemplateName | keyof typeof verdicts | 'check';
+export type OutboundTemplate =
+  TemplateName | keyof typeof verdicts | 'check' | 'unverified' | 'review';

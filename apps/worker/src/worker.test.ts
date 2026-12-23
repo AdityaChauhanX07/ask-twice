@@ -20,6 +20,7 @@ import { eq } from 'drizzle-orm';
 import type { PgBoss } from 'pg-boss';
 import { pino } from 'pino';
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
+import { escalate, timeout } from './checks.ts';
 import type { Deps } from './deps.ts';
 import { extract } from './extract.ts';
 import { ingest } from './ingest.ts';
@@ -353,9 +354,16 @@ describe('acting on a message', () => {
     }
     return { messageId: stored!.id, providerId: id };
   }
+  async function sendQueued() {
+    for (const { data } of await boss.fetch<{ outboundId: string }>('send', { batchSize: 10 })) {
+      await send(deps, data);
+    }
+  }
   const theCase = async () => (await database.db.select().from(cases))[0];
   const templates = async () =>
-    (await database.db.select().from(outboundMessages)).map((row) => row.template);
+    (await database.db.select().from(outboundMessages).orderBy(outboundMessages.createdAt)).map(
+      (row) => row.template,
+    );
 
   test('a claim that matches a contact is recorded for them to check', async () => {
     const { messageId } = await read(claim);
@@ -378,9 +386,7 @@ describe('acting on a message', () => {
   test('the relative is emailed a link that only they were sent', async () => {
     const { messageId } = await read(claim);
     await route(deps, { messageId });
-    for (const { data } of await boss.fetch<{ outboundId: string }>('send', { batchSize: 5 })) {
-      await send(deps, data);
-    }
+    await sendQueued();
 
     expect(sendNew).toHaveBeenCalledOnce();
     const [email] = sendNew.mock.calls[0]!;
@@ -477,5 +483,144 @@ describe('acting on a message', () => {
     expect(await database.db.select().from(messages)).toMatchObject([
       { labels: ['ai:injection-risk'] },
     ]);
+  });
+
+  test('every guardian is asked to call when we can’t check with a relative', async () => {
+    const guardian = { familyId: family.id, role: 'guardian', status: 'active' } as const;
+    await database.db.insert(members).values([
+      { ...guardian, name: 'Aditi', email: 'aditi@example.com' },
+      { ...guardian, name: 'Kabir', email: 'kabir@example.com' },
+      { ...guardian, name: 'Old', email: 'old@example.com', status: 'removed' },
+    ]);
+    const { messageId } = await read(null);
+    await route(deps, { messageId });
+    await sendQueued();
+
+    expect(sendNew.mock.calls.map(([email]) => [email.to, email.subject]).sort()).toEqual([
+      ['aditi@example.com', 'Please call Sunita now'],
+      ['kabir@example.com', 'Please call Sunita now'],
+    ]);
+  });
+
+  describe('when nobody answers', () => {
+    async function addContact(name: string, priority: number, canSignIn = true) {
+      const email = `${name.toLowerCase()}@example.com`;
+      const [user] = await database.db
+        .insert(users)
+        .values({ ssoSub: `sub-${name}`, email })
+        .returning();
+      const [contact] = await database.db
+        .insert(members)
+        .values({
+          familyId: family.id,
+          userId: canSignIn ? user!.id : null,
+          role: 'contact',
+          name,
+          relationship: 'daughter',
+          email,
+          priority,
+          status: 'active',
+        })
+        .returning();
+      return contact!;
+    }
+
+    /** Opens a case that is waiting for Rohan, and returns its id. */
+    async function askRohan() {
+      const { messageId } = await read(claim);
+      await route(deps, { messageId });
+      return (await theCase())!.id;
+    }
+    const asked = async () =>
+      (await database.db.select().from(checks).orderBy(checks.sequence)).map((row) => row.memberId);
+    const answer = (memberId: string, answer: 'no' | 'not_sure') =>
+      database.db
+        .update(checks)
+        .set({ answer, answeredSub: 'sub', answeredAt: new Date() })
+        .where(eq(checks.memberId, memberId));
+
+    test('the next contact is due after 10 minutes and the parent’s answer after 20', async () => {
+      await askRohan();
+      const { rows } = await database.db.execute<{ name: string; minutes: number }>(
+        `select name, round(extract(epoch from start_after - now()) / 60)::int as minutes
+         from pgboss.job where name in ('escalate', 'timeout') order by name`,
+      );
+      expect(rows).toEqual([
+        { name: 'escalate', minutes: 10 },
+        { name: 'timeout', minutes: 20 },
+      ]);
+    });
+
+    test('contacts are asked in order, skipping anyone without a passkey', async () => {
+      const meera = await addContact('Meera', 3);
+      await addContact('Kavya', 1, false);
+      const priya = await addContact('Priya', 2);
+      const caseId = await askRohan();
+
+      await escalate(deps, { caseId, after: 1 });
+      expect(await asked()).toEqual([rohan.id, priya.id]);
+      // The ten-minute job for a check that has already been followed up.
+      await escalate(deps, { caseId, after: 1 });
+      expect(await asked()).toEqual([rohan.id, priya.id]);
+      await escalate(deps, { caseId, after: 2 });
+      expect(await asked()).toEqual([rohan.id, priya.id, meera.id]);
+    });
+
+    test('the second contact is asked about the person named', async () => {
+      await addContact('Priya', 2);
+      const caseId = await askRohan();
+      await escalate(deps, { caseId, after: 1 });
+      await sendQueued();
+
+      const subjects = sendNew.mock.calls.map(([email]) => [email.to, email.subject]).sort();
+      expect(subjects).toEqual([
+        ['priya@example.com', 'Did Rohan send this to Sunita?'],
+        ['rohan@example.com', 'Did you send this to Sunita?'],
+      ]);
+    });
+
+    test('after 20 minutes the parent is told once that it isn’t confirmed', async () => {
+      await addContact('Priya', 2);
+      const caseId = await askRohan();
+      await timeout(deps, { caseId });
+      await timeout(deps, { caseId });
+      await sendQueued();
+
+      expect(await theCase()).toMatchObject({ state: 'unverified', closedAt: expect.any(Date) });
+      expect(await templates()).toEqual(['pause', 'check', 'unverified']);
+      expect(reply.mock.calls.map(([email]) => email.text)).toContainEqual(
+        expect.stringContaining('हम Rohan से इस संदेश की पुष्टि नहीं कर पाए'),
+      );
+      await escalate(deps, { caseId, after: 1 });
+      expect(await asked()).toEqual([rohan.id]);
+    });
+
+    test('the parent isn’t kept waiting once everyone has said they don’t know', async () => {
+      const caseId = await askRohan();
+      await escalate(deps, { caseId, after: 1 });
+      expect(await theCase()).toMatchObject({ state: 'checking' });
+
+      await answer(rohan.id, 'not_sure');
+      await escalate(deps, { caseId, after: 1 });
+      expect(await theCase()).toMatchObject({ state: 'unverified' });
+    });
+
+    test('a case with a guardian stays with them, but the parent still hears back', async () => {
+      const { messageId } = await read(null);
+      await route(deps, { messageId });
+      await timeout(deps, { caseId: (await theCase())!.id });
+      await sendQueued();
+
+      expect(await theCase()).toMatchObject({ state: 'guardian_review', closedAt: null });
+      expect(await templates()).toEqual(['pause', 'unverified']);
+    });
+
+    test('nothing more is sent about a case that is finished', async () => {
+      const { messageId } = await read(nothing, { text: 'Happy Diwali Mummy!' });
+      await route(deps, { messageId });
+      await timeout(deps, { caseId: (await theCase())!.id });
+
+      expect(await templates()).toEqual(['pause', 'nothing_asked']);
+    });
   });
 });

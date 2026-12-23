@@ -1,6 +1,7 @@
 import { connect, type Jobs, jobQueue } from '@ask-twice/db';
 import { Agentboxd } from 'agentboxd';
 import { pino } from 'pino';
+import { escalate, timeout } from './checks.ts';
 import type { Deps } from './deps.ts';
 import { env } from './env.ts';
 import { extract } from './extract.ts';
@@ -52,6 +53,8 @@ await work('ingest', ingest);
 await work('extract', extract);
 await work('route', route);
 await work('send', send);
+await work('escalate', escalate);
+await work('timeout', timeout);
 await work('reconcile', reconcile);
 await boss.schedule('reconcile', '* * * * *');
 log.info('worker started');

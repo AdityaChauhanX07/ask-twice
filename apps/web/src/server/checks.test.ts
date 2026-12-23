@@ -123,10 +123,13 @@ test.each([
   ]);
 });
 
-test('"not sure" is recorded and leaves the case open', async () => {
+test('"not sure" leaves the case open and has the next contact asked right away', async () => {
   expect(await answerCheck(token, 'sub-rohan', 'not_sure')).toBe(true);
-  expect(await theCase()).toMatchObject({ state: 'checking' });
+  const { id, state } = await theCase();
+  expect(state).toBe('checking');
   expect(await replies()).toEqual([]);
+  const { boss } = await database();
+  expect(await boss.fetch('escalate')).toMatchObject([{ data: { caseId: id, after: 1 } }]);
 
   // The case is still open, but this link has been used.
   expect(await answerCheck(token, 'sub-rohan', 'yes')).toBe(false);
@@ -159,6 +162,13 @@ test('a link stops working when it expires', async () => {
   await testDb.db.update(checks).set({ expiresAt: minutes(-1) });
   expect(await answerCheck(token, 'sub-rohan', 'yes')).toBe(false);
   expect(await theCase()).toMatchObject({ state: 'checking' });
+});
+
+test('a late answer still reaches the parent', async () => {
+  await testDb.db.update(cases).set({ state: 'unverified', closedAt: new Date() });
+  expect(await answerCheck(token, 'sub-rohan', 'no')).toBe(true);
+  expect(await theCase()).toMatchObject({ state: 'denied' });
+  expect(await replies()).toEqual(['denied']);
 });
 
 test('a sister can’t confirm for her brother, but her no counts', async () => {

@@ -1,4 +1,10 @@
-import { render, renderCheck, renderVerdict } from '@ask-twice/core';
+import {
+  render,
+  renderCheck,
+  renderReview,
+  renderUnverified,
+  renderVerdict,
+} from '@ask-twice/core';
 import {
   audit,
   cases,
@@ -15,6 +21,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import type { Deps } from './deps.ts';
 
 const parents = alias(members, 'parents');
+const claimedMembers = alias(members, 'claimed');
 const relatives = alias(members, 'relatives');
 
 /** Delivers one queued email. A retry after a crash reuses the idempotency key, so nobody gets it twice. */
@@ -26,6 +33,7 @@ export async function send(deps: Deps, { outboundId }: Jobs['send']) {
       case: cases,
       to: members,
       parent: parents.name,
+      claimed: claimedMembers.name,
       relative: relatives.name,
       inboxId: families.agentboxdInboxId,
       messageId: messages.providerMessageId,
@@ -36,6 +44,7 @@ export async function send(deps: Deps, { outboundId }: Jobs['send']) {
     .innerJoin(messages, eq(messages.id, cases.messageId))
     .innerJoin(families, eq(families.id, cases.familyId))
     .innerJoin(parents, eq(parents.id, messages.senderId))
+    .leftJoin(claimedMembers, eq(claimedMembers.id, cases.claimedMemberId))
     .leftJoin(checks, eq(checks.id, outboundMessages.checkId))
     .leftJoin(relatives, eq(relatives.id, checks.memberId))
     .where(eq(outboundMessages.id, outboundId));
@@ -71,18 +80,35 @@ type Queued = {
   case: typeof cases.$inferSelect;
   to: typeof members.$inferSelect;
   parent: string;
+  claimed: string | null;
   relative: string | null;
 };
 
-function write({ dataKey, appUrl }: Deps, { outbound, case: claim, to, parent, relative }: Queued) {
+function write({ dataKey, appUrl }: Deps, queued: Queued) {
+  const { outbound, case: current, to, parent, claimed, relative } = queued;
   const { template, locale, checkId } = outbound;
-  if (template !== 'check' && template !== 'confirmed' && template !== 'denied') {
-    return render(template, locale, to.name);
+  switch (template) {
+    case 'unverified':
+      return renderUnverified(locale, to.name, claimed);
+    case 'review':
+      return renderReview(locale, to.name, parent);
+    case 'check':
+    case 'confirmed':
+    case 'denied': {
+      if (!checkId || !relative || !claimed) {
+        throw new Error(`${template} email ${outbound.id} has no check`);
+      }
+      if (template !== 'check') {
+        return renderVerdict(template, locale, to.name, { relative, claimed, ...current });
+      }
+      return renderCheck(locale, to.name, {
+        parent,
+        claimed: current.claimedMemberId === to.id ? null : claimed,
+        requestType: current.requestType ?? 'none',
+        url: new URL(`/check/${checkToken(checkId, dataKey)}`, appUrl).href,
+      });
+    }
+    default:
+      return render(template, locale, to.name);
   }
-  if (!checkId || !relative) throw new Error(`${template} email ${outbound.id} has no check`);
-  if (template !== 'check') {
-    return renderVerdict(template, locale, to.name, { relative, ...claim });
-  }
-  const url = new URL(`/check/${checkToken(checkId, dataKey)}`, appUrl).href;
-  return renderCheck(locale, to.name, { parent, requestType: claim.requestType ?? 'none', url });
 }
