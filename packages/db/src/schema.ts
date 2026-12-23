@@ -104,7 +104,7 @@ export const messages = pgTable(
     // Null when the sender is not one of the family's parents. Those rows have no text and no case.
     senderId: uuid().references(() => members.id),
     labels: text().array().notNull().default([]),
-    // Agentboxd's screening was holding the message when we read it.
+    // Agentboxd's screening kept the text from us, so there is nothing to read.
     withheld: boolean().notNull().default(false),
     // Sealed, see seal.ts. Cleared by the retention job after 7 days.
     rawTextEnc: bytea(),

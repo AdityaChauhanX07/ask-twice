@@ -100,7 +100,6 @@ function deliver(overrides: Partial<InboundMessage> = {}) {
 
 test('a parent’s forward opens a case and is answered with the pause reply', async () => {
   const { id } = deliver({
-    screening: { state: 'held', reason: 'phishing', released_at: null },
     attachments: [
       { id: 'a1', content_type: 'image/png' },
       { id: 'a2', content_type: 'application/pdf' },
@@ -109,7 +108,7 @@ test('a parent’s forward opens a case and is answered with the pause reply', a
   await ingest(deps, { messageId: id });
 
   const [stored] = await database.db.select().from(messages);
-  expect(stored).toMatchObject({ senderId: mum.id, withheld: true });
+  expect(stored).toMatchObject({ senderId: mum.id, withheld: false });
   expect(unseal(stored!.rawTextEnc!, stored!.id, dataKey)).toBe(scam);
   expect(await database.db.select().from(attachments)).toMatchObject([
     { providerAttachmentId: 'a1' },
@@ -130,6 +129,19 @@ test('a parent’s forward opens a case and is answered with the pause reply', a
 
   const log = await database.db.select().from(auditEvents).orderBy(auditEvents.id);
   expect(log.map((event) => event.action)).toEqual(['case.opened', 'reply.sent']);
+});
+
+test('a parent still gets the pause reply when Agentboxd withholds the message', async () => {
+  const { id } = deliver({ withheld: { state: 'held', reason: 'phishing', attachments: 1 } });
+  // The API leaves these out of withheld mail.
+  const { text, extracted_text, attachments, ...metadata } = mailbox.get(id)!;
+  mailbox.set(id, metadata as InboundMessage);
+  await ingest(deps, { messageId: id });
+
+  expect(await database.db.select().from(messages)).toMatchObject([
+    { withheld: true, rawTextEnc: null },
+  ]);
+  expect(await boss.fetch('send')).toHaveLength(1);
 });
 
 test('the same message delivered three times opens one case', async () => {

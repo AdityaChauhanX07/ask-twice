@@ -12,7 +12,7 @@ const pause = {
 };
 
 /** Agentboxd's HTTP API with one message in it. Records what we post. */
-function agentboxd(original: object, { held = false } = {}) {
+function agentboxd(original: object) {
   const posts: { path: string; key: string | null; body: unknown }[] = [];
   const client = new Agentboxd({
     apiKey: 'mr_test',
@@ -22,12 +22,6 @@ function agentboxd(original: object, { held = false } = {}) {
       if (request.method === 'GET') return Response.json(original);
 
       posts.push({ path, key: request.headers.get('idempotency-key'), body: await request.json() });
-      if (held && path.endsWith('/reply')) {
-        return Response.json(
-          { error: { code: 'message_withheld', message: 'held' } },
-          { status: 409 },
-        );
-      }
       return Response.json({ id: 'sent-1' }, { status: 202 });
     },
   });
@@ -56,9 +50,12 @@ test('writes to the parent, not to a Reply-To that points elsewhere', async () =
   ]);
 });
 
-test('starts a new thread when the forwarded message is held', async () => {
-  const { mail, posts } = agentboxd({ from: 'sunita@example.com' }, { held: true });
+test('starts a new thread when the forwarded message is withheld', async () => {
+  const { mail, posts } = agentboxd({
+    from: 'sunita@example.com',
+    withheld: { state: 'held', reason: 'phishing', attachments: 0 },
+  });
   await mail.reply(pause);
 
-  expect(posts.map((post) => post.path.split('/').at(-1))).toEqual(['reply', 'send']);
+  expect(posts.map((post) => post.path.split('/').at(-1))).toEqual(['send']);
 });
