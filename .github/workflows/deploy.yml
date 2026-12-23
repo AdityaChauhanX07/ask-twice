@@ -1,0 +1,78 @@
+name: Deploy
+
+on: workflow_dispatch
+
+permissions: {}
+
+concurrency: deploy
+
+jobs:
+  image:
+    strategy:
+      matrix:
+        target: [web, worker]
+    # The same architecture as the server.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/adityachauhanx07/ask-twice-${{ matrix.target }}:${{ github.sha }}
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$GITHUB_TOKEN"
+      - run: >-
+          docker build --target ${{ matrix.target }} --tag "$IMAGE"
+          --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
+      - run: docker push --quiet "$IMAGE"
+
+  deploy:
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+    env:
+      AZURE_DEFAULTS_GROUP: ask-twice
+      APP_HOST: ${{ vars.APP_HOST }}
+    steps:
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - run: az vm start --name server
+
+      - name: Run infra/deploy.sh on the server
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SSOJET_DOMAIN: ${{ vars.SSOJET_DOMAIN }}
+          SSOJET_CLIENT_ID: ${{ vars.SSOJET_CLIENT_ID }}
+          SSOJET_CLIENT_SECRET: ${{ secrets.SSOJET_CLIENT_SECRET }}
+          AGENTBOXD_API_KEY: ${{ secrets.AGENTBOXD_API_KEY }}
+          AGENTBOXD_WEBHOOK_SECRET: ${{ secrets.AGENTBOXD_WEBHOOK_SECRET }}
+          SCRIPT: |
+            mkdir -p /opt/ask-twice && cd /opt/ask-twice &&
+            curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN" "https://api.github.com/repos/$REPO/tarball/$COMMIT" |
+              tar xz --strip-components=1 --wildcards '*/infra' &&
+            bash infra/deploy.sh
+        run: |
+          az vm run-command create --vm-name server --name deploy --script "$SCRIPT" \
+            --location "$(az vm show --name server --query location --output tsv)" \
+            --timeout-in-seconds 1800 --output none --protected-parameters \
+            "REPO=$GITHUB_REPOSITORY" "COMMIT=$GITHUB_SHA" "GITHUB_TOKEN=$GITHUB_TOKEN" \
+            "APP_HOST=$APP_HOST" "SSOJET_DOMAIN=$SSOJET_DOMAIN" "SSOJET_CLIENT_ID=$SSOJET_CLIENT_ID" \
+            "SSOJET_CLIENT_SECRET=$SSOJET_CLIENT_SECRET" "AGENTBOXD_API_KEY=$AGENTBOXD_API_KEY" \
+            "AGENTBOXD_WEBHOOK_SECRET=$AGENTBOXD_WEBHOOK_SECRET"
+          az vm run-command show --vm-name server --name deploy --instance-view \
+            --query instanceView --output json >view.json
+          jq -r '.output, .error' view.json
+          jq -e '.exitCode == 0' view.json
+
+      - name: Check that the site answers
+        run: curl -fsS --retry 10 --retry-delay 15 --retry-all-errors "https://$APP_HOST/healthz"
