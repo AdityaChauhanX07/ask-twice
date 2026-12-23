@@ -30,6 +30,13 @@ export async function ingest(
     return;
   }
 
+  if (mailed.withheld) {
+    log.error(
+      { messageId },
+      'Agentboxd withheld a message: turn off "Agents get only screened mail"',
+    );
+  }
+
   const from = bareAddress(mailed.from);
   const [parent] = await db
     .select()
@@ -59,8 +66,8 @@ export async function ingest(
         fromEmail: from,
         senderId: parent?.id,
         labels: mailed.labels,
-        withheld: mailed.screening?.state === 'held',
-        rawTextEnc: opensCase ? seal(text, id, dataKey) : null,
+        withheld: mailed.withheld !== undefined,
+        rawTextEnc: opensCase && !mailed.withheld ? seal(text, id, dataKey) : null,
         receivedAt: new Date(mailed.received_at ?? mailed.created_at),
       })
       .onConflictDoNothing({ target: messages.providerMessageId })
@@ -78,7 +85,10 @@ export async function ingest(
     }
     if (!opensCase) return;
 
-    const images = mailed.attachments.filter((file) => file.content_type.startsWith('image/'));
+    // Withheld mail comes without its attachments, whatever the type says.
+    const images = (mailed.attachments ?? []).filter((file) =>
+      file.content_type.startsWith('image/'),
+    );
     if (images.length > 0) {
       await tx.insert(attachments).values(
         images.map((image) => ({

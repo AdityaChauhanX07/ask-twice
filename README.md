@@ -24,7 +24,7 @@ pnpm dev                # web on http://localhost:3000, plus the worker
 
 `pnpm test` needs only the database. It creates a throwaway one per test file.
 
-To receive real mail, register a webhook in Agentboxd for `message.received`, with the `envelope` payload, pointing at `/api/webhooks/agentboxd`. Without it, the worker still finds new mail by polling once a minute.
+To receive real mail, turn off "Agents get only screened mail" in the Agentboxd workspace settings, since forwarded scams are what it holds back. Then register a webhook in Agentboxd for `message.received`, with the `envelope` payload, pointing at `/api/webhooks/agentboxd`. Without it, the worker still finds new mail by polling once a minute.
 
 ## How it fits together
 

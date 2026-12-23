@@ -1,5 +1,5 @@
 import { bareAddress } from '@ask-twice/core';
-import { type Agentboxd, AgentboxdError, type Message, type Page } from 'agentboxd';
+import type { Agentboxd, Message, Page } from 'agentboxd';
 
 export type InboundMessage = Pick<
   Message,
@@ -14,7 +14,7 @@ export type InboundMessage = Pick<
   | 'created_at'
   | 'received_at'
   | 'auto_reply'
-  | 'screening'
+  | 'withheld'
 >;
 
 type Reply = {
@@ -33,33 +33,21 @@ export type Mail = {
   reply(reply: Reply): Promise<string>;
 };
 
-// Forwarded scams are exactly what Agentboxd's screening holds back, and its check can take a
-// minute we don't have. Needs a key with messages:release.
-const evenIfHeld = { include_unscreened: true, include_held: true };
-
+// Agentboxd's workspace setting "Agents get only screened mail" has to be off: forwarded scams are
+// exactly what it holds back. With it on, held mail arrives without its text and can't be replied to.
 export function agentboxdMail(client: Agentboxd): Mail {
   return {
-    read: (messageId) => client.messages.get(messageId, evenIfHeld),
+    read: (messageId) => client.messages.get(messageId),
 
     inbound: (cursor) => client.messages.listAll({ direction: 'inbound', limit: 100, cursor }),
 
     async reply({ inboxId, messageId, to, subject, text, idempotencyKey }) {
       // Agentboxd answers to Reply-To, which whoever wrote the message controls. Only stay in the
       // thread when that is the address we mean to write to.
-      const original = await client.messages.get(messageId, evenIfHeld);
-      if (bareAddress(original.reply_to ?? original.from) === to) {
-        try {
-          const reply = await client.messages.reply(
-            inboxId,
-            messageId,
-            { text },
-            { idempotencyKey },
-          );
-          return reply.id;
-        } catch (error) {
-          // Held mail can't be replied to, but the parent still has to hear from us.
-          if (!(error instanceof AgentboxdError && error.code === 'message_withheld')) throw error;
-        }
+      const original = await client.messages.get(messageId);
+      if (!original.withheld && bareAddress(original.reply_to ?? original.from) === to) {
+        const reply = await client.messages.reply(inboxId, messageId, { text }, { idempotencyKey });
+        return reply.id;
       }
       const fresh = await client.messages.send(
         inboxId,
