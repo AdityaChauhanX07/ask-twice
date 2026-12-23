@@ -31,6 +31,7 @@ test.each([
   ['Rs 1,50,000.00 only', 150000],
   ['मुझे २०००० भेज दो', 20000],
   ['20 hazaar chahiye', 20000],
+  ['Rs.20000 bhejo', 20000],
   ['20k chahiye', 20000],
   ['1.5 lakh chahiye', 150000],
 ])('keeps an amount that is in "%s"', (text, amount) => {
@@ -41,6 +42,9 @@ test.each([
   ['Urgent 20000 bhejo', 2000],
   ['Urgent 20000 bhejo', 200000],
   ['paise bhejo', 5000],
+  ['help me pay $1950 pls', 1950],
+  ['I need R1200 today', 1200],
+  ['Send 500 USDT', 500],
 ])('from "%s", drops an amount of %d', (text, amount) => {
   expect(claim(text, amount, null).amount).toBeNull();
 });

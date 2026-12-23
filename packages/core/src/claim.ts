@@ -27,12 +27,17 @@ function contains(text: string, value: string): boolean {
   return new RegExp(`(?<![\\w.@])(?:\\+?91[ -]?)?${spaced}(?![\\w@]|[.-]\\w)`, 'i').test(text);
 }
 
+// We record rupees, so "$1950", "R1200" and "1950 USDT" must not turn into ₹1,950 or ₹1,200.
+const notForeign = '(?<!\\d|\\d\\.|[$€£]\\s?|\\bR)';
+const notForeignAfter = '(?!\\d|\\.\\d|\\s*(?:usdt?|dollars?|euros?|pounds?)\\b)';
+
 function mentionsAmount(text: string, amount: number): boolean {
+  const ungrouped = text.replace(/(?<=\d),(?=\d)/g, '');
   const written = (value: number, unit = '') =>
     new RegExp(
-      `(?<![\\d.])${escapeRegExp(String(value))}(?:\\.0+)?(?![\\d]|\\.\\d)${unit}`,
+      `${notForeign}${escapeRegExp(String(value))}(?:\\.0+)?${notForeignAfter}${unit}`,
       'i',
-    ).test(text.replace(/(?<=\d),(?=\d)/g, ''));
+    ).test(ungrouped);
   return (
     written(amount) ||
     written(amount / 1e3, '\\s*(?:k\\b|thousand|ha[zj]aa?r|हज़ार|हजार)') ||
