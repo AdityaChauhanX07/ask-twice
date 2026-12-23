@@ -1,16 +1,23 @@
 import { sql } from 'drizzle-orm';
-import { type ConstructorOptions, fromDrizzle, PgBoss, type QueueOptions } from 'pg-boss';
+import { type ConstructorOptions, fromDrizzle, PgBoss, type Queue } from 'pg-boss';
 import type { Tx } from './client.ts';
 
 // Job payloads are ids only. Message text never goes through the queue tables.
 export type Jobs = {
-  ingest: { inboxId: string; messageId: string };
+  ingest: { messageId: string };
   send: { outboundId: string };
   reconcile: Record<string, never>;
 };
 
-export const queues: Record<keyof Jobs, QueueOptions> = {
-  ingest: { retryLimit: 6, retryDelay: 2, retryBackoff: true, expireInSeconds: 60 },
+export const queues: Record<keyof Jobs, Omit<Queue, 'name'>> = {
+  // Exclusive: one queued or running job per message, however often it is announced.
+  ingest: {
+    policy: 'exclusive',
+    retryLimit: 6,
+    retryDelay: 2,
+    retryBackoff: true,
+    expireInSeconds: 60,
+  },
   send: { retryLimit: 8, retryDelay: 2, retryBackoff: true, expireInSeconds: 60 },
   // Runs every minute anyway, so a failed run is not worth retrying.
   reconcile: { retryLimit: 0, expireInSeconds: 50, deleteAfterSeconds: 3600 },
@@ -24,4 +31,8 @@ export function jobQueue(connectionString: string, options?: ConstructorOptions)
 /** Queues a job that exists only if the transaction commits. */
 export function enqueue<Q extends keyof Jobs>(boss: PgBoss, tx: Tx, queue: Q, job: Jobs[Q]) {
   return boss.send(queue, job, { db: fromDrizzle(tx, sql) });
+}
+
+export function enqueueIngest(boss: PgBoss, messageId: string) {
+  return boss.send('ingest', { messageId } satisfies Jobs['ingest'], { singletonKey: messageId });
 }

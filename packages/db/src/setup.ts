@@ -20,8 +20,9 @@ export async function setUpDatabase(ownerUrl: string, appUrl: string) {
 
     const boss = new PgBoss({ connectionString: ownerUrl, supervise: false, schedule: false });
     await boss.start();
-    for (const [name, options] of Object.entries(queues)) {
-      await boss.createQueue(name, options);
+    for (const [name, { policy, ...options }] of Object.entries(queues)) {
+      await boss.createQueue(name, { policy, ...options });
+      // createQueue leaves an existing queue as it is.
       await boss.updateQueue(name, options);
     }
     await boss.stop({ graceful: false });
