@@ -1,4 +1,5 @@
 import {
+  contactRelationships,
   destinationKinds,
   locales,
   requestTypes,
@@ -31,6 +32,7 @@ const createdAt = () => timestamp({ withTimezone: true }).notNull().defaultNow()
 
 export const locale = pgEnum('locale', locales);
 export const memberRole = pgEnum('member_role', ['guardian', 'parent', 'contact']);
+export const contactRelationship = pgEnum('contact_relationship', contactRelationships);
 export const memberStatus = pgEnum('member_status', ['invited', 'active', 'removed']);
 export const requestType = pgEnum('request_type', requestTypes);
 export const destinationKind = pgEnum('destination_kind', destinationKinds);
@@ -75,7 +77,7 @@ export const members = pgTable(
     userId: uuid().references(() => users.id),
     role: memberRole().notNull(),
     name: text().notNull(),
-    relationship: text(),
+    relationship: contactRelationship(),
     email: text().notNull(),
     locale: locale().notNull().default('en'),
     // Contacts are asked in ascending order.
