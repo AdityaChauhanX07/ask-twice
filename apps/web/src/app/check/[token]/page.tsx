@@ -1,9 +1,9 @@
 import { rupees } from '@ask-twice/core';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import type { ReactNode } from 'react';
 import { type CheckAnswer, findCheck, isOpen, originalMessage } from '@/server/checks';
-import { loginUrl, requireSignIn } from '@/server/sign-in';
+import { requireSignIn } from '@/server/sign-in';
+import { Page, UsePasskey } from '../../ui';
 import { answer } from './actions';
 
 // The address of this page is a secret, so it must not leak through links or search engines.
@@ -17,20 +17,7 @@ export default async function CheckPage({ params }: { params: Promise<{ token: s
   const { token } = await params;
   const path = `/check/${token}`;
   const signIn = await requireSignIn(path);
-  if (!signIn.passkeyId) {
-    return (
-      <Shell title="Please use your passkey">
-        <p>
-          We couldn’t tell that you signed in with your passkey. A code from your email isn’t
-          enough, because anyone who can read your email could use it.
-        </p>
-        <a href={loginUrl(path)} className="mt-6 inline-block font-semibold underline">
-          Sign in again with your passkey
-        </a>
-      </Shell>
-    );
-  }
-
+  if (!signIn.passkeyId) return <UsePasskey returnTo={path} />;
   const found = await findCheck(token, signIn);
   if (!found) notFound();
 
@@ -40,19 +27,19 @@ export default async function CheckPage({ params }: { params: Promise<{ token: s
   if (check.answer) return <Answered answer={check.answer} parent={parent.name} />;
   if (check.expiresAt < new Date() || !isOpen(claim)) {
     return (
-      <Shell title="This check has closed">
+      <Page title="This check has closed">
         <p>
           The time to answer has passed. Please call {parent.name} yourself: they were asked not to
           pay until they have spoken to you.
         </p>
-      </Shell>
+      </Page>
     );
   }
 
   const { text, screenshots } = await originalMessage(found);
   const amount = claim.amountPaise === null ? null : rupees(claim.amountPaise);
   return (
-    <Shell title={`Did ${isThem ? 'you' : claimed.name} send this to ${parent.name}?`}>
+    <Page title={`Did ${isThem ? 'you' : claimed.name} send this to ${parent.name}?`}>
       <p>
         {parent.name} got this message. It says it’s from {isThem ? 'you' : claimed.name}.
         {!isThem && ` We haven’t been able to confirm it with ${claimed.name}.`}
@@ -116,7 +103,7 @@ export default async function CheckPage({ params }: { params: Promise<{ token: s
           emailed them.
         </p>
       )}
-    </Shell>
+    </Page>
   );
 }
 
@@ -148,18 +135,8 @@ function Answered({ answer, parent }: { answer: CheckAnswer; parent: string }) {
     not_sure: ['You weren’t sure', `Please call ${parent} now, before they pay anyone.`],
   }[answer] as [string, string];
   return (
-    <Shell title={title}>
+    <Page title={title}>
       <p>{next}</p>
-    </Shell>
-  );
-}
-
-function Shell({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <main className="mx-auto max-w-xl px-5 py-10">
-      <p className="font-extrabold">Ask Twice</p>
-      <h1 className="mt-8 mb-4 font-extrabold text-3xl leading-tight">{title}</h1>
-      {children}
-    </main>
+    </Page>
   );
 }

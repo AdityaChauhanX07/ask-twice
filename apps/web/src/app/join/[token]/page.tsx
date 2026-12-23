@@ -1,0 +1,123 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { findInvite } from '@/server/families';
+import { requireSignIn } from '@/server/sign-in';
+import { Submit } from '../../submit';
+import { Page, SignOut, UsePasskey } from '../../ui';
+import { accept, confirm } from './actions';
+
+export const metadata: Metadata = {
+  title: 'Join your family · Ask Twice',
+  referrer: 'no-referrer',
+  robots: { index: false },
+};
+
+type Invited = NonNullable<Awaited<ReturnType<typeof findInvite>>>;
+
+export default async function JoinPage({ params }: { params: Promise<{ token: string }> }) {
+  const { token } = await params;
+  const found = await findInvite(token);
+  if (!found) notFound();
+  const { invite, member } = found;
+
+  if (!invite.usedAt && invite.expiresAt < new Date()) {
+    return (
+      <Page title="This link has expired">
+        <p>Ask the person who set up Ask Twice for your family to send you a new one.</p>
+      </Page>
+    );
+  }
+  return member.role === 'parent' ? (
+    <Parent token={token} {...found} />
+  ) : (
+    <Relative token={token} {...found} />
+  );
+}
+
+const parentText = {
+  en: {
+    title: 'Your Ask Twice address',
+    save: 'When a message asks for money or a code, forward it here before you do anything:',
+    ask: 'Did this email reach your inbox, or was it in spam? If it was in spam, open it there and choose “Not spam”. Then press the button.',
+    button: 'I got the email',
+    done: 'Thank you. Now we know our emails reach you.',
+  },
+  hi: {
+    title: 'आपका Ask Twice पता',
+    save: 'जब किसी संदेश में पैसे या कोड मांगा जाए, तो कुछ भी करने से पहले उसे यहां भेजें:',
+    ask: 'यह ईमेल आपको इनबॉक्स में मिला या स्पैम में? अगर स्पैम में मिला, तो उसे वहां खोलकर “स्पैम नहीं है” चुनें। फिर नीचे का बटन दबाएं।',
+    button: 'मुझे ईमेल मिल गया',
+    done: 'धन्यवाद। अब हमें पता है कि हमारे ईमेल आप तक पहुंचते हैं।',
+  },
+};
+
+function Parent({ token, invite, member, family }: Invited & { token: string }) {
+  const text = parentText[member.locale];
+  return (
+    <div lang={member.locale}>
+      <Page title={text.title}>
+        <p>{text.save}</p>
+        <p className="mt-2 break-all font-extrabold text-xl">{family.inboxAddress}</p>
+        <div className="mt-8">
+          {invite.usedAt ? (
+            <p className="font-semibold">{text.done}</p>
+          ) : (
+            <form action={confirm.bind(null, token)}>
+              <p className="mb-4">{text.ask}</p>
+              <Submit>{text.button}</Submit>
+            </form>
+          )}
+        </div>
+      </Page>
+    </div>
+  );
+}
+
+async function Relative({ token, invite, member, family }: Invited & { token: string }) {
+  if (invite.usedAt) {
+    return (
+      <Page title="You’re in">
+        <p>
+          {member.role === 'contact'
+            ? `If a message to ${family.name} says it’s from you, we’ll email you to ask. Answer with the passkey you just used.`
+            : `You can now look after ${family.name}’s Ask Twice with the passkey you just used.`}
+        </p>
+        <p className="mt-4">
+          Add <span className="break-all font-semibold">{family.inboxAddress}</span> to your
+          contacts, so our emails don’t end up in spam.
+        </p>
+      </Page>
+    );
+  }
+
+  const path = `/join/${token}`;
+  const signIn = await requireSignIn(path);
+  if (signIn.email !== member.email) {
+    return (
+      <Page title="This invite is for another address">
+        <p>
+          You’re signed in as {signIn.email}. Sign out, open the link again and sign in with the
+          address the invite was sent to.
+        </p>
+        <SignOut />
+      </Page>
+    );
+  }
+  if (!signIn.passkeyId) return <UsePasskey returnTo={path} />;
+  return (
+    <Page title={`Join ${family.name}’s Ask Twice`}>
+      <p>
+        {member.role === 'contact'
+          ? `Scammers pretend to be family and ask for money. If ${family.name} gets a message with your name on it, we’ll ask you whether you sent it.`
+          : `As a guardian you can change who is in the family. We’ll ask you to call ${family.name} when we can’t check a message ourselves.`}
+      </p>
+      <p className="mt-4">
+        From now on we only accept answers from the passkey you just signed in with. If you lose it,
+        ask for a new invite.
+      </p>
+      <form action={accept.bind(null, token)} className="mt-8">
+        <Submit>Join</Submit>
+      </form>
+    </Page>
+  );
+}
