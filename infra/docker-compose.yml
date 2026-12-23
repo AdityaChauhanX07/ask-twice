@@ -16,5 +16,23 @@ services:
       interval: 2s
       retries: 15
 
+  # The stock Gemma 3 4B until our fine-tune is trained. The first start downloads 2.5 GB.
+  model:
+    image: ghcr.io/ggml-org/llama.cpp:server-b13597
+    command: >-
+      --hf-repo ggml-org/gemma-3-4b-it-GGUF:Q4_K_M --no-mmproj --no-ui
+      --alias gemma-3-4b-it-q4 --ctx-size 4096 --parallel 1 --host 0.0.0.0
+    environment:
+      LLAMA_CACHE: /models
+    ports:
+      - 127.0.0.1:8080:8080
+    volumes:
+      - models:/models
+    healthcheck:
+      test: curl -fs http://localhost:8080/health
+      interval: 5s
+      start_period: 20m
+
 volumes:
   db:
+  models:

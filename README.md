@@ -8,36 +8,37 @@ Built for SyntaxHacks 2026.
 
 ## Status
 
-Working today: a parent's forward arrives through an Agentboxd inbox, opens a case and gets the "don't pay yet" reply in the same thread. Reading the message, asking the relative and the final reply are next.
+Working today: a parent's forward arrives through an Agentboxd inbox, opens a case and gets the "don't pay yet" reply in the same thread. The message, screenshots included, is then read by Gemma 3 4B. Asking the relative and the final reply are next.
 
 ## Run it locally
 
-You need Node 22.18 or newer, pnpm and Docker.
+You need Node 22.18 or newer, pnpm, Docker, and Tesseract with its Hindi data (`apt install tesseract-ocr tesseract-ocr-hin`, or `brew install tesseract tesseract-lang`). The model takes about 3 GB of memory and, on a 4-core CPU, 25 to 45 seconds per message.
 
 ```sh
 cp .env.example .env    # then set DATA_ENCRYPTION_KEY and the Agentboxd keys
 pnpm install
-docker compose -f infra/docker-compose.yml up -d --wait
+docker compose -f infra/docker-compose.yml up -d --wait   # downloads a 2.5 GB model the first time
 pnpm db:migrate
 pnpm dev                # web on http://localhost:3000, plus the worker
 ```
 
-`pnpm test` needs only the database. It creates a throwaway one per test file.
+`pnpm test` needs the database and Tesseract, but not the model. It creates a throwaway one per test file.
 
-To receive real mail, turn off "Agents get only screened mail" in the Agentboxd workspace settings, since forwarded scams are what it holds back. Then register a webhook in Agentboxd for `message.received`, with the `envelope` payload, pointing at `/api/webhooks/agentboxd`. Without it, the worker still finds new mail by polling once a minute.
+To receive real mail, turn off "Agents get only screened mail" in the Agentboxd workspace settings, since forwarded scams are what it holds back. Then register a webhook in Agentboxd for `message.received`, with the `envelope` payload, pointing at `/api/webhooks/agentboxd`. Without it, the worker still finds new mail by polling once a minute. Gmail files mail from Agentboxd's shared domain as spam, so add a filter that never sends the inbox's address there.
 
 ## How it fits together
 
 | Path | What it does |
 | --- | --- |
 | `apps/web` | Next.js. Verifies Agentboxd's signed webhook and queues the message |
-| `apps/worker` | Background jobs: `ingest` opens the case, `send` delivers replies, `reconcile` finds mail the webhook missed |
+| `apps/worker` | Background jobs: `ingest` opens the case, `extract` reads the message, `send` delivers replies, `reconcile` finds mail the webhook missed |
 | `packages/core` | The model's output schema, the policy engine and every message template |
 | `packages/db` | Schema, migrations, job queues, encryption and the audit log |
 
 Some decisions worth knowing about:
 
 - **The model doesn't decide.** The policy engine does. It sends anything contradictory or suspicious to a guardian, and only the person named in a message can confirm it.
+- **Unread is not the same as harmless.** If a photo is too blurred to read, or the attachment is a PDF, the parent is asked to resend it. They are never told that nothing was asked.
 - **Replies are fixed templates.** Neither the model nor the forwarded message can put words in a reply to a parent.
 - **Message text is encrypted** with AES-256-GCM under a key kept outside the database. Job payloads and logs hold ids only.
 - **The audit log is append-only.** Events are hash-chained per family, and the role the app connects as has no `UPDATE` or `DELETE` on the table.
