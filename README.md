@@ -41,6 +41,7 @@ Some decisions worth knowing about:
 - **Nothing invented is passed on.** The model sometimes completes an address that a screenshot cut off. An amount or destination is kept only if the message really contains it.
 - **Unread is not the same as harmless.** If a photo is too blurred to read, or the attachment is a PDF, the parent is asked to resend it. They are never told that nothing was asked.
 - **A link isn't enough to answer.** It works once, for 20 minutes, and only for the SSOJet account of the person it was sent to. Anyone else gets a 404 that doesn't say what the check is about.
+- **An emailed code isn't enough either.** SSOJet also signs people in with a code sent to their email, and its tokens don't say which method was used. So Ask Twice looks up when the person's passkeys were last used. The passkey has to be one they had when they joined the family, its last use has to match the sign-in to within seconds, and each use counts for one session. If two sessions claim the same use, neither can answer.
 - **Replies are fixed templates.** Neither the model nor the forwarded message can put words in a reply to a parent.
 - **Message text is encrypted** with AES-256-GCM under a key kept outside the database. Job payloads and logs hold ids only.
 - **The audit log is append-only.** Events are hash-chained per family, and the role the app connects as has no `UPDATE` or `DELETE` on the table.
