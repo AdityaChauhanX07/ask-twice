@@ -1,0 +1,117 @@
+import { randomUUID } from 'node:crypto';
+import { settle } from '@ask-twice/core';
+import {
+  attachments,
+  audit,
+  cases,
+  type checkAnswer,
+  checks,
+  enqueue,
+  hashToken,
+  members,
+  messages,
+  outboundMessages,
+  unseal,
+  users,
+} from '@ask-twice/db';
+import { and, eq, gt, isNull, like } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
+import { database } from './db';
+import { env } from './env';
+
+export type CheckAnswer = (typeof checkAnswer.enumValues)[number];
+
+const parents = alias(members, 'parents');
+
+/** The check behind a link, if it was sent to the person who is signed in. */
+export async function findCheck(token: string, sub: string) {
+  const { db } = await database();
+  const [found] = await db
+    .select({ check: checks, case: cases, message: messages, parent: parents })
+    .from(checks)
+    .innerJoin(members, eq(members.id, checks.memberId))
+    .innerJoin(users, eq(users.id, members.userId))
+    .innerJoin(cases, eq(cases.id, checks.caseId))
+    .innerJoin(messages, eq(messages.id, cases.messageId))
+    .innerJoin(parents, eq(parents.id, messages.senderId))
+    .where(
+      and(
+        eq(checks.tokenHash, hashToken(token)),
+        eq(users.ssoSub, sub),
+        eq(members.status, 'active'),
+      ),
+    );
+  return found ?? null;
+}
+
+type Found = NonNullable<Awaited<ReturnType<typeof findCheck>>>;
+
+/** The forwarded message as the parent got it: its own text and which attachments are pictures. */
+export async function originalMessage({ message }: Found) {
+  const { db } = await database();
+  const screenshots = await db
+    .select({ position: attachments.position })
+    .from(attachments)
+    .where(and(eq(attachments.messageId, message.id), like(attachments.contentType, 'image/%')))
+    .orderBy(attachments.position);
+  const text =
+    message.rawTextEnc && unseal(message.rawTextEnc, message.id, env().DATA_ENCRYPTION_KEY);
+  return { text: text?.trim() ?? '', screenshots: screenshots.map(({ position }) => position) };
+}
+
+/**
+ * Records an answer and, once it settles the case, queues the reply to the parent. Returns false if
+ * the check isn't theirs to answer, was answered already or has expired.
+ */
+export async function answerCheck(token: string, sub: string, answer: CheckAnswer) {
+  const found = await findCheck(token, sub);
+  if (!found) return false;
+  const { check, parent } = found;
+  const { db, boss } = await database();
+
+  return db.transaction(async (tx) => {
+    // Two relatives can answer at the same moment. The lock makes the second see the first.
+    const [current] = await tx.select().from(cases).where(eq(cases.id, check.caseId)).for('update');
+    if (current?.state !== 'checking' || !current.claimedMemberId) return false;
+
+    const recorded = await tx
+      .update(checks)
+      .set({ answer, answeredSub: sub, answeredAt: new Date() })
+      .where(and(eq(checks.id, check.id), isNull(checks.answer), gt(checks.expiresAt, new Date())))
+      .returning({ id: checks.id });
+    if (recorded.length === 0) return false;
+
+    // What they were shown goes in the log too, because that is all a yes covers.
+    await audit(tx, {
+      familyId: current.familyId,
+      caseId: current.id,
+      actor: `member:${check.memberId}`,
+      action: 'check.answered',
+      details: { answer, amountPaise: current.amountPaise, destination: current.destination },
+    });
+
+    const answers = await tx.select().from(checks).where(eq(checks.caseId, current.id));
+    const outcome = settle(
+      answers.flatMap((row) => (row.answer ? { contactId: row.memberId, answer: row.answer } : [])),
+      current.claimedMemberId,
+    );
+    if (outcome === 'waiting') return true;
+
+    await tx
+      .update(cases)
+      .set({ state: outcome, closedAt: new Date() })
+      .where(eq(cases.id, current.id));
+    const outboundId = randomUUID();
+    await tx.insert(outboundMessages).values({
+      id: outboundId,
+      caseId: current.id,
+      memberId: parent.id,
+      template: outcome,
+      locale: parent.locale,
+      checkId: check.id,
+      idempotencyKey: `${current.id}:${outcome}`,
+    });
+    await enqueue(boss, tx, 'send', { outboundId });
+    return true;
+  });
+}

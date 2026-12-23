@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { testDatabase } from '@ask-twice/db/testing';
 import { afterAll, afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { database } from '@/server/db';
@@ -10,6 +10,8 @@ let testDb: Awaited<ReturnType<typeof testDatabase>>;
 beforeAll(async () => {
   testDb = await testDatabase();
   vi.stubEnv('DATABASE_URL', testDb.url);
+  vi.stubEnv('DATA_ENCRYPTION_KEY', randomBytes(32).toString('base64'));
+  vi.stubEnv('AGENTBOXD_API_KEY', 'mr_test');
   vi.stubEnv('AGENTBOXD_WEBHOOK_SECRET', secret);
 });
 

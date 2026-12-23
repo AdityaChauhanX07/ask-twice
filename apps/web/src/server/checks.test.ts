@@ -1,0 +1,176 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import {
+  auditEvents,
+  cases,
+  checks,
+  checkToken,
+  families,
+  hashToken,
+  members,
+  messages,
+  outboundMessages,
+  seal,
+  users,
+} from '@ask-twice/db';
+import { testDatabase } from '@ask-twice/db/testing';
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
+import { answerCheck, findCheck, originalMessage } from './checks';
+import { database } from './db';
+
+const dataKey = randomBytes(32);
+const minutes = (n: number) => new Date(Date.now() + n * 60_000);
+let testDb: Awaited<ReturnType<typeof testDatabase>>;
+let token: string;
+let rohan: string;
+let priya: string;
+
+beforeAll(async () => {
+  testDb = await testDatabase();
+  vi.stubEnv('DATABASE_URL', testDb.url);
+  vi.stubEnv('DATA_ENCRYPTION_KEY', dataKey.toString('base64'));
+  vi.stubEnv('AGENTBOXD_API_KEY', 'mr_test');
+  vi.stubEnv('AGENTBOXD_WEBHOOK_SECRET', 'whsec_test');
+});
+
+afterAll(async () => {
+  const { boss, close } = await database();
+  await boss.stop();
+  await close();
+  await testDb.drop();
+});
+
+/** Sunita has forwarded a message that names Rohan, and he has been sent a check. */
+beforeEach(async () => {
+  const { db } = testDb;
+  await db.delete(families);
+  await db.delete(users);
+  await db.execute('delete from pgboss.job');
+
+  const familyId = randomUUID();
+  const [caseId, messageId, sunita] = [randomUUID(), randomUUID(), randomUUID()];
+  [rohan, priya] = [randomUUID(), randomUUID()] as [string, string];
+  await db
+    .insert(families)
+    .values({ id: familyId, name: 'Sharma', agentboxdInboxId: 'i', inboxAddress: 's@example.com' });
+  const [rohanUser, priyaUser] = await db
+    .insert(users)
+    .values([
+      { ssoSub: 'sub-rohan', email: 'rohan@example.com' },
+      { ssoSub: 'sub-priya', email: 'priya@example.com' },
+    ])
+    .returning();
+  const member = { familyId, status: 'active' } as const;
+  const contact = { ...member, role: 'contact' } as const;
+  await db.insert(members).values([
+    { ...member, id: sunita, role: 'parent', name: 'Sunita', email: 'sunita@example.com' },
+    { ...contact, id: rohan, userId: rohanUser!.id, name: 'Rohan', email: 'rohan@example.com' },
+    { ...contact, id: priya, userId: priyaUser!.id, name: 'Priya', email: 'priya@example.com' },
+  ]);
+  await db.insert(messages).values({
+    id: messageId,
+    familyId,
+    providerMessageId: randomUUID(),
+    fromEmail: 'sunita@example.com',
+    senderId: sunita,
+    rawTextEnc: seal('Urgent 20000 bhejo', messageId, dataKey),
+    receivedAt: new Date(),
+  });
+  await db.insert(cases).values({
+    id: caseId,
+    familyId,
+    messageId,
+    state: 'checking',
+    claimedMemberId: rohan,
+    amountPaise: 2_000_000,
+    destination: 'rohan.k@examplebank',
+  });
+  token = await sendCheck(caseId, rohan, 1);
+});
+
+async function sendCheck(caseId: string, memberId: string, sequence: number) {
+  const id = randomUUID();
+  const link = checkToken(id, dataKey);
+  await testDb.db.insert(checks).values({
+    id,
+    caseId,
+    memberId,
+    sequence,
+    tokenHash: hashToken(link),
+    expiresAt: minutes(20),
+  });
+  return link;
+}
+
+const theCase = async () => (await testDb.db.select().from(cases))[0]!;
+const replies = async () =>
+  (await testDb.db.select().from(outboundMessages)).map(({ template }) => template);
+
+test.each([
+  ['no', 'denied'],
+  ['yes', 'confirmed'],
+] as const)('"%s" closes the case as %s and tells the parent', async (answer, outcome) => {
+  expect(await answerCheck(token, 'sub-rohan', answer)).toBe(true);
+
+  expect(await theCase()).toMatchObject({ state: outcome, closedAt: expect.any(Date) });
+  expect(await replies()).toEqual([outcome]);
+  expect(await testDb.db.select().from(auditEvents)).toMatchObject([
+    {
+      actor: `member:${rohan}`,
+      action: 'check.answered',
+      details: { answer, amountPaise: 2_000_000, destination: 'rohan.k@examplebank' },
+    },
+  ]);
+});
+
+test('"not sure" is recorded and leaves the case open', async () => {
+  expect(await answerCheck(token, 'sub-rohan', 'not_sure')).toBe(true);
+  expect(await theCase()).toMatchObject({ state: 'checking' });
+  expect(await replies()).toEqual([]);
+
+  // The case is still open, but this link has been used.
+  expect(await answerCheck(token, 'sub-rohan', 'yes')).toBe(false);
+});
+
+test('someone else with the link can neither see the check nor answer it', async () => {
+  for (const sub of ['sub-priya', 'sub-stranger']) {
+    expect(await findCheck(token, sub)).toBeNull();
+    expect(await answerCheck(token, sub, 'yes')).toBe(false);
+  }
+  expect(await findCheck('guessed', 'sub-rohan')).toBeNull();
+  expect(await theCase()).toMatchObject({ state: 'checking' });
+});
+
+test('a contact who has been removed can’t answer an old link', async () => {
+  await testDb.db.update(members).set({ status: 'removed' }).where(eq(members.id, rohan));
+  expect(await answerCheck(token, 'sub-rohan', 'yes')).toBe(false);
+});
+
+test('a link works once', async () => {
+  const both = await Promise.all([
+    answerCheck(token, 'sub-rohan', 'no'),
+    answerCheck(token, 'sub-rohan', 'yes'),
+  ]);
+  expect(both.filter(Boolean)).toHaveLength(1);
+  expect(await replies()).toHaveLength(1);
+});
+
+test('a link stops working when it expires', async () => {
+  await testDb.db.update(checks).set({ expiresAt: minutes(-1) });
+  expect(await answerCheck(token, 'sub-rohan', 'yes')).toBe(false);
+  expect(await theCase()).toMatchObject({ state: 'checking' });
+});
+
+test('a sister can’t confirm for her brother, but her no counts', async () => {
+  const { id } = await theCase();
+  expect(await answerCheck(await sendCheck(id, priya, 2), 'sub-priya', 'yes')).toBe(true);
+  expect(await theCase()).toMatchObject({ state: 'checking' });
+
+  expect(await answerCheck(await sendCheck(id, priya, 3), 'sub-priya', 'no')).toBe(true);
+  expect(await theCase()).toMatchObject({ state: 'denied' });
+});
+
+test('the relative sees the message as it was forwarded', async () => {
+  const found = await findCheck(token, 'sub-rohan');
+  expect(await originalMessage(found!)).toEqual({ text: 'Urgent 20000 bhejo', screenshots: [] });
+});

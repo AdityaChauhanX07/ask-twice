@@ -1,7 +1,10 @@
+import { encryptionKey } from '@ask-twice/db';
 import { z } from 'zod';
 
 const schema = z.object({
   DATABASE_URL: z.url(),
+  DATA_ENCRYPTION_KEY: z.string().transform(encryptionKey),
+  AGENTBOXD_API_KEY: z.string().min(1),
   AGENTBOXD_WEBHOOK_SECRET: z.string().min(1),
 });
 
