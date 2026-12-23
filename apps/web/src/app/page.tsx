@@ -1,4 +1,4 @@
-import { render } from '@ask-twice/core';
+import { templates } from '@ask-twice/core';
 import type { ReactNode } from 'react';
 
 export default function Home() {
@@ -22,8 +22,8 @@ export default function Home() {
           </p>
         </Step>
         <Step time="4:03 pm" title="She forwards it, and hears back within a minute" tone="hold">
-          <p lang="hi">{render('pause', 'hi').text}</p>
-          <p className="mt-3 text-base">{render('pause', 'en').text}</p>
+          <p lang="hi">{templates.pause.hi.text}</p>
+          <p className="mt-3 text-base">{templates.pause.en.text}</p>
         </Step>
         <Step time="4:04 pm" title="Rohan gets a question on his own phone">
           <p>

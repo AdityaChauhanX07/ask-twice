@@ -123,7 +123,7 @@ test('a parent’s forward opens a case and is answered with the pause reply', a
     inboxId: 'inbox-1',
     messageId: id,
     to: 'sunita@example.com',
-    text: expect.stringContaining('अभी पैसे मत भेजिए'),
+    text: expect.stringMatching(/^नमस्ते Sunita जी,\n\nअभी पैसे मत भेजिए/),
   });
   expect(await database.db.select().from(outboundMessages)).toMatchObject([{ status: 'sent' }]);
 

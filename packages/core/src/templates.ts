@@ -39,6 +39,13 @@ export const templates = {
 
 export type TemplateName = keyof typeof templates;
 
-export function render(template: TemplateName, locale: Locale) {
-  return templates[template][locale];
+const greeting: Record<Locale, (name: string) => string> = {
+  en: (name) => `Hello ${name},`,
+  hi: (name) => `नमस्ते ${name} जी,`,
+};
+
+/** The email for a parent, signed so they can tell who it is from. */
+export function render(template: TemplateName, locale: Locale, parentName: string) {
+  const { subject, text } = templates[template][locale];
+  return { subject, text: `${greeting[locale](parentName)}\n\n${text}\n\nAsk Twice` };
 }
