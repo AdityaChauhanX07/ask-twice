@@ -34,7 +34,7 @@ export async function route(deps: Deps, { messageId }: Jobs['route']) {
     .orderBy(desc(extractions.createdAt))
     .limit(1);
   const extraction = extracted ? extractionSchema.parse(extracted.output) : null;
-  const contacts = await db.select().from(members).where(canAnswer(db, message.familyId));
+  const contacts = await db.select().from(members).where(canAnswer(message.familyId));
   // Agentboxd adds its ai: labels up to a minute after the message arrives.
   const { labels } = await mail.read(message.providerMessageId);
   const { text, partlyUnread } = await readableText(db, message, dataKey);

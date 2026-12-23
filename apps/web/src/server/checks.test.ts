@@ -3,9 +3,9 @@ import {
   auditEvents,
   cases,
   checks,
-  checkToken,
   families,
   hashToken,
+  linkToken,
   members,
   messages,
   outboundMessages,
@@ -61,16 +61,30 @@ beforeEach(async () => {
   const [rohanUser, priyaUser] = await db
     .insert(users)
     .values([
-      { ssoSub: 'sub-rohan', email: 'rohan@example.com', passkeyIds: ['rohan-phone'] },
-      { ssoSub: 'sub-priya', email: 'priya@example.com', passkeyIds: ['priya-phone'] },
+      { ssoSub: 'sub-rohan', email: 'rohan@example.com' },
+      { ssoSub: 'sub-priya', email: 'priya@example.com' },
     ])
     .returning();
   const member = { familyId, status: 'active' } as const;
   const contact = { ...member, role: 'contact' } as const;
   await db.insert(members).values([
     { ...member, id: sunita, role: 'parent', name: 'Sunita', email: 'sunita@example.com' },
-    { ...contact, id: rohan, userId: rohanUser!.id, name: 'Rohan', email: 'rohan@example.com' },
-    { ...contact, id: priya, userId: priyaUser!.id, name: 'Priya', email: 'priya@example.com' },
+    {
+      ...contact,
+      id: rohan,
+      userId: rohanUser!.id,
+      passkeyId: 'rohan-phone',
+      name: 'Rohan',
+      email: 'rohan@example.com',
+    },
+    {
+      ...contact,
+      id: priya,
+      userId: priyaUser!.id,
+      passkeyId: 'priya-phone',
+      name: 'Priya',
+      email: 'priya@example.com',
+    },
   ]);
   await db.insert(messages).values({
     id: messageId,
@@ -95,7 +109,7 @@ beforeEach(async () => {
 
 async function sendCheck(caseId: string, memberId: string, sequence: number) {
   const id = randomUUID();
-  const link = checkToken(id, dataKey);
+  const link = linkToken(id, dataKey);
   await testDb.db.insert(checks).values({
     id,
     caseId,

@@ -3,17 +3,16 @@ import {
   audit,
   cases,
   checks,
-  checkToken,
   enqueue,
   hashToken,
   type Jobs,
+  linkToken,
   members,
   messages,
   queueEmail,
   type Tx,
-  users,
 } from '@ask-twice/db';
-import { and, asc, eq, inArray, ne, notInArray } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, notInArray } from 'drizzle-orm';
 import type { Deps } from './deps.ts';
 
 const linkMinutes = 20;
@@ -23,16 +22,13 @@ const replyMinutes = 20;
 
 const minutesFromNow = (minutes: number) => new Date(Date.now() + minutes * 60_000);
 
-/** Contacts who can answer a check: active, with a passkey we recorded when they joined. */
-export const canAnswer = (db: Pick<Tx, 'select'>, familyId: string) =>
+/** Contacts who can answer a check: active, with the passkey they joined with. */
+export const canAnswer = (familyId: string) =>
   and(
     eq(members.familyId, familyId),
     eq(members.role, 'contact'),
     eq(members.status, 'active'),
-    inArray(
-      members.userId,
-      db.select({ id: users.id }).from(users).where(ne(users.passkeyIds, [])),
-    ),
+    isNotNull(members.passkeyId),
   );
 
 type Ask = { caseId: string; contact: typeof members.$inferSelect; sequence: number };
@@ -45,7 +41,7 @@ export async function ask({ boss, dataKey }: Deps, tx: Tx, { caseId, contact, se
     caseId,
     memberId: contact.id,
     sequence,
-    tokenHash: hashToken(checkToken(checkId, dataKey)),
+    tokenHash: hashToken(linkToken(checkId, dataKey)),
     expiresAt: minutesFromNow(linkMinutes),
   });
   await queueEmail(boss, tx, { caseId, template: 'check', checkId, to: contact });
@@ -71,7 +67,7 @@ export async function escalate(deps: Deps, { caseId, after }: Jobs['escalate']) 
     const [next] = await tx
       .select()
       .from(members)
-      .where(and(canAnswer(tx, current.familyId), notInArray(members.id, alreadyAsked)))
+      .where(and(canAnswer(current.familyId), notInArray(members.id, alreadyAsked)))
       .orderBy(asc(members.priority), asc(members.createdAt))
       .limit(1);
     if (next) {

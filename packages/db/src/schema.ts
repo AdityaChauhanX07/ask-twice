@@ -53,9 +53,6 @@ export const outboundStatus = pgEnum('outbound_status', ['queued', 'sent']);
 export const users = pgTable('users', {
   id: id(),
   ssoSub: text().notNull().unique('users_sso_sub_key'),
-  // The passkeys they had when they joined a family. SSOJet lets anyone who can read their email
-  // add another, so a passkey that isn't listed here proves nothing.
-  passkeyIds: text().array().notNull().default([]),
   email: text().notNull(),
   locale: locale().notNull().default('en'),
   createdAt: createdAt(),
@@ -91,8 +88,11 @@ export const members = pgTable(
     familyId: uuid()
       .notNull()
       .references(() => families.id, { onDelete: 'cascade' }),
-    // Set when the person first signs in. Until then a contact cannot answer checks.
+    // Set when they accept an invite. Parents never need an account.
     userId: uuid().references(() => users.id),
+    // The passkey they joined with. SSOJet lets anyone who can read their email add another, and
+    // anyone can invite them to another family, so only this one counts, and only here.
+    passkeyId: text(),
     role: memberRole().notNull(),
     name: text().notNull(),
     relationship: contactRelationship(),
@@ -110,6 +110,21 @@ export const members = pgTable(
       .where(sql`${t.status} <> 'removed'`),
   ],
 );
+
+export const invites = pgTable('invites', {
+  id: id(),
+  memberId: uuid()
+    .notNull()
+    .references(() => members.id, { onDelete: 'cascade' }),
+  invitedBy: uuid()
+    .notNull()
+    .references(() => members.id, { onDelete: 'cascade' }),
+  // SHA-256 of the token in the emailed link, as for checks.
+  tokenHash: bytea().notNull().unique('invites_token_hash_key'),
+  expiresAt: timestamp({ withTimezone: true }).notNull(),
+  usedAt: timestamp({ withTimezone: true }),
+  createdAt: createdAt(),
+});
 
 export const messages = pgTable(
   'messages',
@@ -222,29 +237,6 @@ export const checks = pgTable(
   ],
 );
 
-export const outboundMessages = pgTable(
-  'outbound_messages',
-  {
-    id: id(),
-    caseId: uuid()
-      .notNull()
-      .references(() => cases.id, { onDelete: 'cascade' }),
-    memberId: uuid()
-      .notNull()
-      .references(() => members.id),
-    template: text().$type<OutboundTemplate>().notNull(),
-    locale: locale().notNull(),
-    // The check this email asks about or reports on. Null for the replies that need neither.
-    checkId: uuid().references(() => checks.id, { onDelete: 'cascade' }),
-    idempotencyKey: text().notNull().unique('outbound_messages_idempotency_key_key'),
-    status: outboundStatus().notNull().default('queued'),
-    providerMessageId: text(),
-    createdAt: createdAt(),
-    sentAt: timestamp({ withTimezone: true }),
-  },
-  (t) => [index().on(t.caseId)],
-);
-
 export type AuditDetails = Record<string, string | number | boolean | null>;
 
 // Append-only: the app's role has no UPDATE or DELETE here, see grants.sql. Rows go away only
@@ -265,4 +257,36 @@ export const auditEvents = pgTable(
     hash: bytea().notNull(),
   },
   (t) => [index().on(t.familyId, t.id), index().on(t.caseId)],
+);
+
+export const outboundMessages = pgTable(
+  'outbound_messages',
+  {
+    id: id(),
+    caseId: uuid().references(() => cases.id, { onDelete: 'cascade' }),
+    inviteId: uuid().references(() => invites.id, { onDelete: 'cascade' }),
+    // The change to the family this email reports.
+    auditEventId: bigint({ mode: 'number' }).references(() => auditEvents.id, {
+      onDelete: 'cascade',
+    }),
+    memberId: uuid()
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    template: text().$type<OutboundTemplate>().notNull(),
+    locale: locale().notNull(),
+    // The check this email asks about or reports on. Null for the replies that need neither.
+    checkId: uuid().references(() => checks.id, { onDelete: 'cascade' }),
+    idempotencyKey: text().notNull().unique('outbound_messages_idempotency_key_key'),
+    status: outboundStatus().notNull().default('queued'),
+    providerMessageId: text(),
+    createdAt: createdAt(),
+    sentAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [
+    index().on(t.caseId),
+    check(
+      'outbound_messages_has_one_subject',
+      sql`num_nonnulls(${t.caseId}, ${t.inviteId}, ${t.auditEventId}) = 1`,
+    ),
+  ],
 );
