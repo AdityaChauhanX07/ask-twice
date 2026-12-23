@@ -2,11 +2,15 @@
 # Creates the server and lets the deploy workflow manage it. Run it from Azure Cloud Shell,
 # signed in to GitHub with `gh auth login`. It's safe to run again if it stops halfway.
 #
-#   infra/create-server.sh [region]
+#   infra/create-server.sh [region] [size]
+#
+# Student subscriptions allow only a few regions, and not every size in them. The size has to be
+# an Arm one, because those are the images the workflow builds.
 set -euo pipefail
 cd "$(dirname "$0")"
 
-location=${1:-centralindia}
+location=${1:-eastus2}
+size=${2:-Standard_D4pls_v6}
 group=ask-twice
 vm=server
 repo=AdityaChauhanX07/syntax_hacks
@@ -27,12 +31,12 @@ az group show --name $group --output none 2>/dev/null ||
   az group create --name $group --location "$location" --output none
 
 if ! az vm show --resource-group $group --name $vm --output none 2>/dev/null; then
-  echo "Creating the server in $location. This takes a few minutes."
+  echo "Creating a $size server in $location. This takes a few minutes."
   # No SSH port: the workflow runs its commands through Azure.
   az vm create --resource-group $group --name $vm --location "$location" \
-    --size Standard_D4pls_v6 \
+    --size "$size" \
     --image Canonical:ubuntu-24_04-lts:server-arm64:latest \
-    --os-disk-size-gb 64 --storage-sku StandardSSD_LRS \
+    --os-disk-size-gb 32 --storage-sku StandardSSD_LRS \
     --public-ip-sku Standard --nsg-rule NONE \
     --admin-username asktwice --generate-ssh-keys \
     --custom-data cloud-init.yml \
@@ -40,7 +44,7 @@ if ! az vm show --resource-group $group --name $vm --output none 2>/dev/null; th
 fi
 az vm open-port --resource-group $group --name $vm --port 80,443 --output none
 
-# Off at 2 AM India time, so a forgotten server doesn't use up the credit. A deploy starts it again.
+# Off at 2 AM India time, in case nobody ran the stop workflow. A deploy starts it again.
 az vm auto-shutdown --resource-group $group --name $vm --location "$location" --time 2030 \
   --output none
 
