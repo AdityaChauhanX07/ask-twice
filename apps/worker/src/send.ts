@@ -17,6 +17,7 @@ export async function send({ db, mail }: Deps, { outboundId }: Jobs['send']) {
     .select({
       outbound: outboundMessages,
       to: members.email,
+      name: members.name,
       familyId: families.id,
       inboxId: families.agentboxdInboxId,
       messageId: messages.providerMessageId,
@@ -29,10 +30,10 @@ export async function send({ db, mail }: Deps, { outboundId }: Jobs['send']) {
     .where(eq(outboundMessages.id, outboundId));
   if (!queued || queued.outbound.status === 'sent') return;
 
-  const { outbound, familyId, ...recipient } = queued;
+  const { outbound, familyId, name, ...recipient } = queued;
   const providerMessageId = await mail.reply({
     ...recipient,
-    ...render(outbound.template, outbound.locale),
+    ...render(outbound.template, outbound.locale, name),
     idempotencyKey: outbound.idempotencyKey,
   });
 
