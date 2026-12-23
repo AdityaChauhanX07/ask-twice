@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import {
+  attachments,
   auditEvents,
   cases,
   checks,
@@ -15,8 +16,9 @@ import {
 import { testDatabase } from '@ask-twice/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
-import { answerCheck, findCheck, originalMessage } from './checks';
+import { answerCheck, findCheck } from './checks';
 import { database } from './db';
+import { originalMessage } from './message';
 
 const dataKey = randomBytes(32);
 const asRohan = { sub: 'sub-rohan', passkeyId: 'rohan-phone' };
@@ -216,5 +218,15 @@ test('a sister can’t confirm for her brother, but her no counts', async () => 
 
 test('the relative sees the message as it was forwarded', async () => {
   const found = await findCheck(token, asRohan);
-  expect(await originalMessage(found!)).toEqual({ text: 'Urgent 20000 bhejo', screenshots: [] });
+  const file = { messageId: found!.message.id, providerAttachmentId: 'a' };
+  await testDb.db.insert(attachments).values([
+    { ...file, providerAttachmentId: 'b', position: 1, contentType: 'image/png' },
+    { ...file, position: 0, contentType: 'image/jpeg' },
+    { ...file, providerAttachmentId: 'c', position: 2, contentType: 'image/svg+xml' },
+  ]);
+  expect(await originalMessage(found!.message)).toEqual({
+    text: 'Urgent 20000 bhejo',
+    screenshots: [0, 1],
+    otherFiles: 1,
+  });
 });

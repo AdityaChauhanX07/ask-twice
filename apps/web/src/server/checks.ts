@@ -1,6 +1,5 @@
 import { settle } from '@ask-twice/core';
 import {
-  attachments,
   audit,
   cases,
   type checkAnswer,
@@ -10,13 +9,11 @@ import {
   members,
   messages,
   queueEmail,
-  unseal,
   users,
 } from '@ask-twice/db';
-import { and, eq, gt, isNull, like } from 'drizzle-orm';
+import { and, eq, gt, isNull } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { database } from './db';
-import { env } from './env';
 import type { SignIn } from './sign-in';
 
 type Account = Pick<SignIn, 'sub' | 'passkeyId'>;
@@ -60,19 +57,6 @@ type Found = NonNullable<Awaited<ReturnType<typeof findCheck>>>;
 // A late answer still counts: the parent has only been told that we couldn't confirm it.
 export const isOpen = ({ state }: Pick<Found['case'], 'state'>) =>
   state === 'checking' || state === 'unverified';
-
-/** The forwarded message as the parent got it: its own text and which attachments are pictures. */
-export async function originalMessage({ message }: Found) {
-  const { db } = await database();
-  const screenshots = await db
-    .select({ position: attachments.position })
-    .from(attachments)
-    .where(and(eq(attachments.messageId, message.id), like(attachments.contentType, 'image/%')))
-    .orderBy(attachments.position);
-  const text =
-    message.rawTextEnc && unseal(message.rawTextEnc, message.id, env().DATA_ENCRYPTION_KEY);
-  return { text: text?.trim() ?? '', screenshots: screenshots.map(({ position }) => position) };
-}
 
 /**
  * Records an answer and, once it settles the case, queues the reply to the parent. Returns false if
@@ -122,7 +106,7 @@ export async function answerCheck(token: string, signIn: Account, answer: CheckA
 
     await tx
       .update(cases)
-      .set({ state: outcome, closedAt: new Date() })
+      .set({ state: outcome, closedAt: new Date(), closedBy: check.memberId })
       .where(eq(cases.id, current.id));
     await queueEmail(boss, tx, {
       caseId: current.id,
