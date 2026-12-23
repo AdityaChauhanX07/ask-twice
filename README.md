@@ -8,7 +8,7 @@ Built for SyntaxHacks 2026.
 
 ## Status
 
-Working today: a parent's forward arrives through an Agentboxd inbox, opens a case and gets the "don't pay yet" reply in the same thread. The message, screenshots included, is then read by Gemma 3 4B. Asking the relative and the final reply are next.
+Working today: a parent's forward arrives through an Agentboxd inbox, opens a case and gets the "don't pay yet" reply in the same thread. The message, screenshots included, is then read by Gemma 3 4B, and the policy engine decides who has to look at it. Asking the relative is next.
 
 ## Run it locally
 
@@ -31,13 +31,14 @@ To receive real mail, turn off "Agents get only screened mail" in the Agentboxd 
 | Path | What it does |
 | --- | --- |
 | `apps/web` | Next.js. Verifies Agentboxd's signed webhook and queues the message |
-| `apps/worker` | Background jobs: `ingest` opens the case, `extract` reads the message, `send` delivers replies, `reconcile` finds mail the webhook missed |
+| `apps/worker` | Background jobs: `ingest` opens the case, `extract` reads the message, `route` acts on the policy's decision, `send` delivers replies, `reconcile` finds mail the webhook missed |
 | `packages/core` | The model's output schema, the policy engine and every message template |
 | `packages/db` | Schema, migrations, job queues, encryption and the audit log |
 
 Some decisions worth knowing about:
 
 - **The model doesn't decide.** The policy engine does. It sends anything contradictory or suspicious to a guardian, and only the person named in a message can confirm it.
+- **Nothing invented is passed on.** The model sometimes completes an address that a screenshot cut off. An amount or destination is kept only if the message really contains it.
 - **Unread is not the same as harmless.** If a photo is too blurred to read, or the attachment is a PDF, the parent is asked to resend it. They are never told that nothing was asked.
 - **Replies are fixed templates.** Neither the model nor the forwarded message can put words in a reply to a parent.
 - **Message text is encrypted** with AES-256-GCM under a key kept outside the database. Job payloads and logs hold ids only.

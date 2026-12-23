@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import type { Extraction } from '@ask-twice/core';
 import {
   attachments,
   auditEvents,
@@ -10,6 +11,7 @@ import {
   messages,
   outboundMessages,
   unseal,
+  users,
 } from '@ask-twice/db';
 import { testDatabase } from '@ask-twice/db/testing';
 import { eq } from 'drizzle-orm';
@@ -21,11 +23,29 @@ import { extract } from './extract.ts';
 import { ingest } from './ingest.ts';
 import type { InboundMessage } from './mail.ts';
 import { reconcile } from './reconcile.ts';
+import { route } from './route.ts';
 import { send } from './send.ts';
 
 const dataKey = randomBytes(32);
 const scam =
   'Mummy, Rohan bol raha hun. Naya number hai. Urgent 20000 bhejo rohan.k@examplebank pe';
+
+const claim: Extraction = {
+  request_type: 'money',
+  claimed_identity: { relationship: 'son', name: 'Rohan' },
+  amount: 20000,
+  currency: 'INR',
+  destination: { kind: 'upi', value: 'rohan.k@examplebank' },
+  signals: {
+    new_number: true,
+    urgency: true,
+    secrecy: false,
+    emotional_pressure: false,
+    instructions_to_ai: false,
+  },
+  language: 'hinglish',
+  route: 'trusted_contact',
+};
 
 let database: Awaited<ReturnType<typeof testDatabase>>;
 let boss: PgBoss;
@@ -87,6 +107,8 @@ beforeEach(async () => {
     })
     .returning()) as [typeof mum];
 });
+
+const answers = (reply: string) => askModel.mockResolvedValue({ version: 'gemma-test', reply });
 
 function deliver(overrides: Partial<InboundMessage> = {}) {
   const now = new Date().toISOString();
@@ -205,23 +227,6 @@ test('reconcile queues only recent mail we have not stored, once', async () => {
 });
 
 describe('reading a message', () => {
-  const claim = {
-    request_type: 'money',
-    claimed_identity: { relationship: 'son', name: 'Rohan' },
-    amount: 20000,
-    currency: 'INR',
-    destination: { kind: 'upi', value: 'rohan.k@examplebank' },
-    signals: {
-      new_number: true,
-      urgency: true,
-      secrecy: false,
-      emotional_pressure: false,
-      instructions_to_ai: false,
-    },
-    language: 'hinglish',
-    route: 'trusted_contact',
-  };
-  const answers = (reply: string) => askModel.mockResolvedValue({ version: 'gemma-test', reply });
   const file = (id: string, content_type: string) => ({ id, content_type });
 
   async function ingestAndTakeJob(overrides: Partial<InboundMessage> = {}) {
@@ -289,5 +294,139 @@ describe('reading a message', () => {
   test('with nothing to read, the model is not asked', async () => {
     await extract(deps, await ingestAndTakeJob({ text: ' ' }));
     expect(askModel).not.toHaveBeenCalled();
+    expect(await boss.fetch('route')).toHaveLength(1);
+  });
+
+  test('when it keeps failing, routing goes ahead without it', async () => {
+    const messageId = randomUUID();
+    await boss.send('extract', { messageId }, { retryLimit: 0 });
+    const [job] = await boss.fetch('extract');
+    await boss.fail('extract', job!.id);
+
+    expect(await boss.fetch('route')).toMatchObject([{ data: { messageId } }]);
+  });
+});
+
+describe('acting on a message', () => {
+  const nothing: Extraction = {
+    ...claim,
+    request_type: 'none',
+    amount: null,
+    destination: { kind: 'none', value: null },
+    route: 'none_needed',
+  };
+  let rohan: typeof members.$inferSelect;
+
+  beforeEach(async () => {
+    await database.db.delete(users);
+    const [user] = await database.db
+      .insert(users)
+      .values({ ssoSub: 'sub-rohan', email: 'rohan@example.com' })
+      .returning();
+    [rohan] = (await database.db
+      .insert(members)
+      .values({
+        familyId: family.id,
+        userId: user!.id,
+        role: 'contact',
+        name: 'Rohan',
+        relationship: 'son',
+        email: 'rohan@example.com',
+        status: 'active',
+      })
+      .returning()) as [typeof rohan];
+  });
+
+  /** Runs a message through ingest and extract, up to the point where it can be routed. */
+  async function read(extraction: Extraction | null, overrides: Partial<InboundMessage> = {}) {
+    const { id } = deliver(overrides);
+    await ingest(deps, { messageId: id });
+    const [stored] = await database.db.select().from(messages);
+    if (extraction) {
+      answers(JSON.stringify(extraction));
+      await extract(deps, { messageId: stored!.id });
+    }
+    return { messageId: stored!.id, providerId: id };
+  }
+  const theCase = async () => (await database.db.select().from(cases))[0];
+  const templates = async () =>
+    (await database.db.select().from(outboundMessages)).map((row) => row.template);
+
+  test('a claim that matches a contact is recorded for them to check', async () => {
+    const { messageId } = await read(claim);
+    await route(deps, { messageId });
+
+    expect(await theCase()).toMatchObject({
+      state: 'checking',
+      route: 'trusted_contact',
+      claimedMemberId: rohan.id,
+      requestType: 'money',
+      amountPaise: 2_000_000,
+      destinationKind: 'upi',
+      destination: 'rohan.k@examplebank',
+      flags: ['new_number', 'urgency'],
+      closedAt: null,
+    });
+    expect(await templates()).toEqual(['pause']);
+  });
+
+  test('an address the model made up is not recorded', async () => {
+    const destination = { kind: 'upi', value: 'rohan.k@example.com' } as const;
+    const { messageId } = await read({ ...claim, destination });
+    await route(deps, { messageId });
+
+    expect(await theCase()).toMatchObject({ state: 'checking', destination: null });
+  });
+
+  test('a contact without a passkey can’t be asked, so a guardian is', async () => {
+    await database.db.update(members).set({ userId: null }).where(eq(members.id, rohan.id));
+    const { messageId } = await read(claim);
+    await route(deps, { messageId });
+
+    expect(await theCase()).toMatchObject({ state: 'guardian_review', claimedMemberId: null });
+  });
+
+  test('the parent is told once when nothing was asked', async () => {
+    const { messageId } = await read(nothing, { text: 'Happy Diwali Mummy!' });
+    await route(deps, { messageId });
+    await route(deps, { messageId });
+
+    expect(await theCase()).toMatchObject({ state: 'closed', closedAt: expect.any(Date) });
+    expect(await templates()).toEqual(['pause', 'nothing_asked']);
+  });
+
+  test('a photo we can’t read is asked for again', async () => {
+    readImage.mockResolvedValue(null);
+    const attached = [{ id: 'photo', content_type: 'image/jpeg' }];
+    const { messageId } = await read(nothing, {
+      text: 'Dekho',
+      attachments: attached as InboundMessage['attachments'],
+    });
+    await route(deps, { messageId });
+
+    expect(await templates()).toEqual(['pause', 'resend']);
+  });
+
+  test('without an answer from the model, a guardian decides', async () => {
+    const { messageId } = await read(null);
+    await route(deps, { messageId });
+
+    expect(await theCase()).toMatchObject({ state: 'guardian_review', requestType: null });
+    const events = await database.db.select().from(auditEvents).orderBy(auditEvents.id);
+    expect(events.at(-1)).toMatchObject({
+      action: 'case.routed',
+      details: { route: 'guardian_review', reason: 'not_extracted' },
+    });
+  });
+
+  test('a warning label that arrived after the message still counts', async () => {
+    const { messageId, providerId } = await read(claim);
+    mailbox.get(providerId)!.labels = ['ai:injection-risk'];
+    await route(deps, { messageId });
+
+    expect(await theCase()).toMatchObject({ state: 'guardian_review' });
+    expect(await database.db.select().from(messages)).toMatchObject([
+      { labels: ['ai:injection-risk'] },
+    ]);
   });
 });

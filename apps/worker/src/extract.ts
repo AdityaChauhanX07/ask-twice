@@ -1,25 +1,21 @@
 import { extractionSchema } from '@ask-twice/core';
-import { attachments, extractions, type Jobs, messages, seal, unseal } from '@ask-twice/db';
-import { eq } from 'drizzle-orm';
+import { attachments, enqueue, extractions, type Jobs, messages, seal } from '@ask-twice/db';
+import { and, eq, isNull, like } from 'drizzle-orm';
 import type { Deps } from './deps.ts';
+import { readableText } from './text.ts';
 
 /** Reads a forwarded message, screenshots included, and records what the model says it asks for. */
 export async function extract(deps: Deps, { messageId }: Jobs['extract']) {
-  const { db, model, log, dataKey } = deps;
+  const { db, boss, model, log, dataKey } = deps;
   const [message] = await db.select().from(messages).where(eq(messages.id, messageId));
-  if (!message?.rawTextEnc) return;
+  if (!message) return;
 
-  const parts = [unseal(message.rawTextEnc, message.id, dataKey)];
-  const files = await db
-    .select()
-    .from(attachments)
-    .where(eq(attachments.messageId, messageId))
-    .orderBy(attachments.position);
-  for (const file of files) {
-    parts.push((await readAttachment(deps, file)) ?? '');
+  await readScreenshots(deps, messageId);
+  const { text } = await readableText(db, message, dataKey);
+  if (text === '') {
+    await db.transaction((tx) => enqueue(boss, tx, 'route', { messageId }));
+    return;
   }
-  const text = parts.filter((part) => part.trim() !== '').join('\n\n');
-  if (text === '') return;
 
   const started = performance.now();
   const { version, reply } = await model.extract(text);
@@ -27,29 +23,35 @@ export async function extract(deps: Deps, { messageId }: Jobs['extract']) {
   const output = parseJson(reply);
   const { success: schemaValid } = extractionSchema.safeParse(output);
   if (!schemaValid) log.warn({ messageId, version }, 'model reply does not match the schema');
-  await db
-    .insert(extractions)
-    .values({ messageId, modelVersion: version, output, schemaValid, latencyMs });
+
+  await db.transaction(async (tx) => {
+    await tx
+      .insert(extractions)
+      .values({ messageId, modelVersion: version, output, schemaValid, latencyMs });
+    await enqueue(boss, tx, 'route', { messageId });
+  });
 }
 
-async function readAttachment(
-  { db, mail, readImage, dataKey }: Deps,
-  file: typeof attachments.$inferSelect,
-): Promise<string | null> {
-  // Already read, by an earlier attempt that failed later on.
-  if (file.ocrTextEnc) return unseal(file.ocrTextEnc, file.id, dataKey);
-  if (!file.contentType.startsWith('image/')) return null;
-
-  const reading = await readImage(await mail.attachment(file.providerAttachmentId));
-  if (!reading) return null;
-  await db
-    .update(attachments)
-    .set({
-      ocrTextEnc: seal(reading.text, file.id, dataKey),
-      ocrConfidence: reading.confidence,
-    })
-    .where(eq(attachments.id, file.id));
-  return reading.text;
+async function readScreenshots({ db, mail, readImage, dataKey }: Deps, messageId: string) {
+  // A retry finds some already read.
+  const unread = await db
+    .select()
+    .from(attachments)
+    .where(
+      and(
+        eq(attachments.messageId, messageId),
+        like(attachments.contentType, 'image/%'),
+        isNull(attachments.ocrTextEnc),
+      ),
+    );
+  for (const { id, providerAttachmentId } of unread) {
+    const reading = await readImage(await mail.attachment(providerAttachmentId));
+    if (!reading) continue;
+    await db
+      .update(attachments)
+      .set({ ocrTextEnc: seal(reading.text, id, dataKey), ocrConfidence: reading.confidence })
+      .where(eq(attachments.id, id));
+  }
 }
 
 // A reply cut off at the token limit is not valid JSON.

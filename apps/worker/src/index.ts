@@ -9,6 +9,7 @@ import { agentboxdMail } from './mail.ts';
 import { llamaServer } from './model.ts';
 import { readImage } from './ocr.ts';
 import { reconcile } from './reconcile.ts';
+import { route } from './route.ts';
 import { send } from './send.ts';
 
 const log = pino({ level: env.LOG_LEVEL });
@@ -40,6 +41,7 @@ boss.on('error', (err) => log.error({ err }, 'job queue error'));
 await boss.start();
 await work('ingest', ingest);
 await work('extract', extract);
+await work('route', route);
 await work('send', send);
 await work('reconcile', reconcile);
 await boss.schedule('reconcile', '* * * * *');
