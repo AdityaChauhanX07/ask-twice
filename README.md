@@ -32,11 +32,12 @@ To receive real mail, turn off "Agents get only screened mail" in the Agentboxd 
 | --- | --- |
 | `apps/web` | Next.js. Verifies Agentboxd's signed webhook and queues the message |
 | `apps/worker` | Background jobs: `ingest` opens the case, `send` delivers replies, `reconcile` finds mail the webhook missed |
-| `packages/core` | The model's output schema and every message template |
+| `packages/core` | The model's output schema, the policy engine and every message template |
 | `packages/db` | Schema, migrations, job queues, encryption and the audit log |
 
 Some decisions worth knowing about:
 
+- **The model doesn't decide.** The policy engine does. It sends anything contradictory or suspicious to a guardian, and only the person named in a message can confirm it.
 - **Replies are fixed templates.** Neither the model nor the forwarded message can put words in a reply to a parent.
 - **Message text is encrypted** with AES-256-GCM under a key kept outside the database. Job payloads and logs hold ids only.
 - **The audit log is append-only.** Events are hash-chained per family, and the role the app connects as has no `UPDATE` or `DELETE` on the table.
