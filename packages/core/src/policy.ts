@@ -1,4 +1,5 @@
 import type { contactRelationships, Extraction } from './extraction.ts';
+import { turnMarker } from './prompt.ts';
 import type { TemplateName } from './templates.ts';
 
 export type Contact = {
@@ -10,6 +11,8 @@ export type Contact = {
 
 type Forwarded = {
   text: string;
+  /** True when an attachment is something we can't read: a blurred photo, a PDF, a voice note. */
+  partlyUnread: boolean;
   /** Agentboxd's labels on the message. */
   labels: string[];
   /** Null when no model gave a valid answer. */
@@ -39,14 +42,15 @@ const review = (reason: ReviewReason): Decision => ({ route: 'guardian_review', 
  * Decides what happens to a forwarded message. The model's answer is one input. When it conflicts
  * with anything else we know, the message goes to a person.
  */
-export function decide({ text, labels, extraction, contacts }: Forwarded): Decision {
+export function decide(forwarded: Forwarded): Decision {
+  const { text, partlyUnread, labels, extraction, contacts } = forwarded;
   const labelled = (...names: string[]) => names.some((name) => labels.includes(name));
 
   // These come before any closing reply. Otherwise a message that talks the model into "no request"
   // would get the parent told that nothing was asked.
   if (labelled('spf-fail', 'dmarc-fail')) return review('sender_unverified');
   if (labelled('ai:injection-risk', 'local:injection-risk')) return review('injection');
-  if (extraction?.signals.instructions_to_ai) return review('injection');
+  if (turnMarker.test(text) || extraction?.signals.instructions_to_ai) return review('injection');
 
   if (text.trim() === '') return { route: 'unreadable', reply: 'resend' };
   if (!extraction) return review('not_extracted');
@@ -57,9 +61,9 @@ export function decide({ text, labels, extraction, contacts }: Forwarded): Decis
       extraction.destination.kind !== 'none' ||
       extraction.route === 'trusted_contact' ||
       extraction.route === 'guardian_review' ||
-      mentionsPayment(text);
+      looksLikeRequest(text);
     if (asksAnyway) return review('unclear_request');
-    return extraction.route === 'unreadable'
+    return partlyUnread || extraction.route === 'unreadable'
       ? { route: 'unreadable', reply: 'resend' }
       : { route: 'none_needed', reply: 'nothing_asked' };
   }
@@ -97,7 +101,8 @@ function sharesFirstName(claimed: string, contact: string): boolean {
   return words(claimed).includes(words(contact)[0] ?? '');
 }
 
-const paymentPatterns = [
+const requestPatterns = [
+  /https?:\/\/|\bwww\.|\b(?:bit\.ly|wa\.me|t\.me)\//i,
   // A UPI ID is an email address without the dot: rohan.k@bank.
   /[\w.-]+@[a-z]{2,}\b(?![.-]\w)/i,
   /(?:₹|\brs\.?|\binr)\s*\d/i,
@@ -111,9 +116,9 @@ const paymentPatterns = [
  * A crude second opinion for when the model sees no request. Being wrong costs a guardian a look.
  * Missing one could cost the parent their money.
  */
-export function mentionsPayment(text: string): boolean {
+export function looksLikeRequest(text: string): boolean {
   const digits = text.replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x0966));
-  return paymentPatterns.some((pattern) => pattern.test(digits));
+  return requestPatterns.some((pattern) => pattern.test(digits));
 }
 
 export type Answer = { contactId: string; answer: 'yes' | 'no' | 'not_sure' };
