@@ -1,0 +1,48 @@
+diff --git a/dist/index.cjs b/dist/index.cjs
+index 5d24a32fac13d5312298ee9b0b6b10a9745f2daa..377fc997d6c6153b1907d9c54c3071d20369fd51 100644
+--- a/dist/index.cjs
++++ b/dist/index.cjs
+@@ -3040,8 +3040,7 @@ function exchangeCode(p) {
+       grant_type: "authorization_code",
+       code: p.code,
+       redirect_uri: p.redirectUri,
+-      code_verifier: p.codeVerifier,
+-      client_id: p.clientId
++      code_verifier: p.codeVerifier
+     })
+   );
+ }
+@@ -3056,8 +3055,7 @@ function refreshTokens(p) {
+     p.clientSecret,
+     new URLSearchParams({
+       grant_type: "refresh_token",
+-      refresh_token: p.refreshToken,
+-      client_id: p.clientId
++      refresh_token: p.refreshToken
+     })
+   ).then((tokens) => ({
+     ...tokens,
+diff --git a/dist/index.js b/dist/index.js
+index f0e9efb3f5fb5fbae418fe749a8cf10ee4c0341f..fbe2c0368e5df6523d4cedc1e46353831a66799f 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -318,8 +318,7 @@ function exchangeCode(p) {
+       grant_type: "authorization_code",
+       code: p.code,
+       redirect_uri: p.redirectUri,
+-      code_verifier: p.codeVerifier,
+-      client_id: p.clientId
++      code_verifier: p.codeVerifier
+     })
+   );
+ }
+@@ -334,8 +333,7 @@ function refreshTokens(p) {
+     p.clientSecret,
+     new URLSearchParams({
+       grant_type: "refresh_token",
+-      refresh_token: p.refreshToken,
+-      client_id: p.clientId
++      refresh_token: p.refreshToken
+     })
+   ).then((tokens) => ({
+     ...tokens,

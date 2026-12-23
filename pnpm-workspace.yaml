@@ -5,3 +5,8 @@ packages:
 onlyBuiltDependencies:
   - esbuild
   - sharp
+
+# SSOJet refuses a token request that has client_id in its body as well as a Basic header,
+# and this version sends both.
+patchedDependencies:
+  '@ssojet/server-js@0.3.0': patches/@ssojet__server-js@0.3.0.patch
