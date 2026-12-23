@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-mukta), system-ui, sans-serif;
+}
+
+@theme {
+  --color-ink: #16202e;
+  --color-muted: #5a6675;
+  --color-line: #dfe3e8;
+  --color-hold: #ffc233;
+  --color-stop: #b3261e;
+}
