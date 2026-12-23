@@ -3,8 +3,11 @@ import { type Decision, decide, extractionSchema, quotedClaim } from '@ask-twice
 import {
   audit,
   cases,
+  checks,
+  checkToken,
   enqueue,
   extractions,
+  hashToken,
   type Jobs,
   members,
   messages,
@@ -13,6 +16,9 @@ import {
 import { and, desc, eq, isNotNull } from 'drizzle-orm';
 import type { Deps } from './deps.ts';
 import { readableText } from './text.ts';
+
+// The parent has been told to expect an answer within this time.
+const checkMinutes = 20;
 
 const nextState = {
   trusted_contact: 'checking',
@@ -91,8 +97,29 @@ export async function route({ db, boss, mail, dataKey }: Deps, { messageId }: Jo
       },
     });
 
-    if ('reply' in decision) {
-      const outboundId = randomUUID();
+    const outboundId = randomUUID();
+    if (decision.route === 'trusted_contact') {
+      const [contact] = decision.ask;
+      const checkId = randomUUID();
+      await tx.insert(checks).values({
+        id: checkId,
+        caseId,
+        memberId: contact.id,
+        sequence: 1,
+        tokenHash: hashToken(checkToken(checkId, dataKey)),
+        expiresAt: new Date(Date.now() + checkMinutes * 60_000),
+      });
+      await tx.insert(outboundMessages).values({
+        id: outboundId,
+        caseId,
+        memberId: contact.id,
+        template: 'check',
+        locale: contact.locale,
+        checkId,
+        idempotencyKey: `${checkId}:check`,
+      });
+      await enqueue(boss, tx, 'send', { outboundId });
+    } else if (decision.route !== 'guardian_review') {
       await tx.insert(outboundMessages).values({
         id: outboundId,
         caseId,

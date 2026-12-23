@@ -1,7 +1,9 @@
-import { render } from '@ask-twice/core';
+import { render, renderCheck, renderVerdict } from '@ask-twice/core';
 import {
   audit,
   cases,
+  checks,
+  checkToken,
   families,
   type Jobs,
   members,
@@ -9,16 +11,22 @@ import {
   outboundMessages,
 } from '@ask-twice/db';
 import { eq } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import type { Deps } from './deps.ts';
 
-/** Delivers one queued reply. A retry after a crash reuses the idempotency key, so nobody gets it twice. */
-export async function send({ db, mail }: Deps, { outboundId }: Jobs['send']) {
+const parents = alias(members, 'parents');
+const relatives = alias(members, 'relatives');
+
+/** Delivers one queued email. A retry after a crash reuses the idempotency key, so nobody gets it twice. */
+export async function send(deps: Deps, { outboundId }: Jobs['send']) {
+  const { db, mail } = deps;
   const [queued] = await db
     .select({
       outbound: outboundMessages,
-      to: members.email,
-      name: members.name,
-      familyId: families.id,
+      case: cases,
+      to: members,
+      parent: parents.name,
+      relative: relatives.name,
       inboxId: families.agentboxdInboxId,
       messageId: messages.providerMessageId,
     })
@@ -27,15 +35,21 @@ export async function send({ db, mail }: Deps, { outboundId }: Jobs['send']) {
     .innerJoin(cases, eq(cases.id, outboundMessages.caseId))
     .innerJoin(messages, eq(messages.id, cases.messageId))
     .innerJoin(families, eq(families.id, cases.familyId))
+    .innerJoin(parents, eq(parents.id, messages.senderId))
+    .leftJoin(checks, eq(checks.id, outboundMessages.checkId))
+    .leftJoin(relatives, eq(relatives.id, checks.memberId))
     .where(eq(outboundMessages.id, outboundId));
   if (!queued || queued.outbound.status === 'sent') return;
 
-  const { outbound, familyId, name, ...recipient } = queued;
-  const providerMessageId = await mail.reply({
-    ...recipient,
-    ...render(outbound.template, outbound.locale, name),
+  const { outbound, to, inboxId, messageId } = queued;
+  const email = {
+    inboxId,
+    to: to.email,
     idempotencyKey: outbound.idempotencyKey,
-  });
+    ...write(deps, queued),
+  };
+  const providerMessageId =
+    to.role === 'parent' ? await mail.reply({ ...email, messageId }) : await mail.send(email);
 
   await db.transaction(async (tx) => {
     await tx
@@ -43,11 +57,32 @@ export async function send({ db, mail }: Deps, { outboundId }: Jobs['send']) {
       .set({ status: 'sent', sentAt: new Date(), providerMessageId })
       .where(eq(outboundMessages.id, outboundId));
     await audit(tx, {
-      familyId,
+      familyId: queued.case.familyId,
       caseId: outbound.caseId,
       actor: 'system',
-      action: 'reply.sent',
+      action: 'email.sent',
       details: { template: outbound.template, to: outbound.memberId },
     });
   });
+}
+
+type Queued = {
+  outbound: typeof outboundMessages.$inferSelect;
+  case: typeof cases.$inferSelect;
+  to: typeof members.$inferSelect;
+  parent: string;
+  relative: string | null;
+};
+
+function write({ dataKey, appUrl }: Deps, { outbound, case: claim, to, parent, relative }: Queued) {
+  const { template, locale, checkId } = outbound;
+  if (template !== 'check' && template !== 'confirmed' && template !== 'denied') {
+    return render(template, locale, to.name);
+  }
+  if (!checkId || !relative) throw new Error(`${template} email ${outbound.id} has no check`);
+  if (template !== 'check') {
+    return renderVerdict(template, locale, to.name, { relative, ...claim });
+  }
+  const url = new URL(`/check/${checkToken(checkId, dataKey)}`, appUrl).href;
+  return renderCheck(locale, to.name, { parent, requestType: claim.requestType ?? 'none', url });
 }

@@ -19,7 +19,16 @@ const { db, close } = connect(env.DATABASE_URL, (err) =>
 const boss = jobQueue(env.DATABASE_URL);
 const mail = agentboxdMail(new Agentboxd({ apiKey: env.AGENTBOXD_API_KEY }), env.AGENTBOXD_API_KEY);
 const model = llamaServer(env.MODEL_URL);
-const deps: Deps = { db, boss, mail, model, readImage, log, dataKey: env.DATA_ENCRYPTION_KEY };
+const deps: Deps = {
+  db,
+  boss,
+  mail,
+  model,
+  readImage,
+  log,
+  dataKey: env.DATA_ENCRYPTION_KEY,
+  appUrl: env.APP_BASE_URL,
+};
 
 function work<Q extends keyof Jobs>(
   queue: Q,

@@ -7,6 +7,7 @@ export const env = z
     DATA_ENCRYPTION_KEY: z.string().transform(encryptionKey),
     AGENTBOXD_API_KEY: z.string().min(1),
     MODEL_URL: z.url(),
+    APP_BASE_URL: z.url(),
     LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
   })
   .parse(process.env);
