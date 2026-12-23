@@ -1,0 +1,9 @@
+#cloud-config
+write_files:
+  # Docker's default log driver never rotates.
+  - path: /etc/docker/daemon.json
+    content: '{ "log-driver": "local" }'
+package_update: true
+packages:
+  - docker.io
+  - docker-compose-v2
