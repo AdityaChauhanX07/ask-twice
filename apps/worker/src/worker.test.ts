@@ -327,7 +327,7 @@ describe('acting on a message', () => {
     await database.db.delete(users);
     const [user] = await database.db
       .insert(users)
-      .values({ ssoSub: 'sub-rohan', email: 'rohan@example.com' })
+      .values({ ssoSub: 'sub-rohan', email: 'rohan@example.com', passkeyIds: ['rohan-phone'] })
       .returning();
     [rohan] = (await database.db
       .insert(members)
@@ -503,17 +503,17 @@ describe('acting on a message', () => {
   });
 
   describe('when nobody answers', () => {
-    async function addContact(name: string, priority: number, canSignIn = true) {
+    async function addContact(name: string, priority: number, canAnswer = true) {
       const email = `${name.toLowerCase()}@example.com`;
       const [user] = await database.db
         .insert(users)
-        .values({ ssoSub: `sub-${name}`, email })
+        .values({ ssoSub: `sub-${name}`, email, passkeyIds: canAnswer ? ['a-phone'] : [] })
         .returning();
       const [contact] = await database.db
         .insert(members)
         .values({
           familyId: family.id,
-          userId: canSignIn ? user!.id : null,
+          userId: user!.id,
           role: 'contact',
           name,
           relationship: 'daughter',

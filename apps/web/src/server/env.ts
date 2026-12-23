@@ -4,6 +4,9 @@ import { z } from 'zod';
 const schema = z.object({
   DATABASE_URL: z.url(),
   DATA_ENCRYPTION_KEY: z.string().transform(encryptionKey),
+  SSOJET_DOMAIN: z.string().min(1),
+  SSOJET_CLIENT_ID: z.string().min(1),
+  SSOJET_CLIENT_SECRET: z.string().min(1),
   AGENTBOXD_API_KEY: z.string().min(1),
   AGENTBOXD_WEBHOOK_SECRET: z.string().min(1),
 });

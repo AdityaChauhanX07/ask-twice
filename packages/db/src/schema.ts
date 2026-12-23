@@ -17,6 +17,7 @@ import {
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   real,
   text,
   timestamp,
@@ -52,10 +53,27 @@ export const outboundStatus = pgEnum('outbound_status', ['queued', 'sent']);
 export const users = pgTable('users', {
   id: id(),
   ssoSub: text().notNull().unique('users_sso_sub_key'),
+  // The passkeys they had when they joined a family. SSOJet lets anyone who can read their email
+  // add another, so a passkey that isn't listed here proves nothing.
+  passkeyIds: text().array().notNull().default([]),
   email: text().notNull(),
   locale: locale().notNull().default('en'),
   createdAt: createdAt(),
 });
+
+/** Which session each use of a passkey belongs to. */
+export const passkeyUses = pgTable(
+  'passkey_uses',
+  {
+    passkeyId: text().notNull(),
+    usedAt: timestamp({ withTimezone: true }).notNull(),
+    // SHA-256 of the session's ID token.
+    session: bytea().notNull().unique('passkey_uses_session_key'),
+    // Two sessions claimed the same use, so neither can be trusted.
+    contested: boolean().notNull().default(false),
+  },
+  (t) => [primaryKey({ columns: [t.passkeyId, t.usedAt] })],
+);
 
 export const families = pgTable('families', {
   id: id(),

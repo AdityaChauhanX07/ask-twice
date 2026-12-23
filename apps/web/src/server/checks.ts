@@ -13,18 +13,20 @@ import {
   unseal,
   users,
 } from '@ask-twice/db';
-import { and, eq, gt, isNull, like } from 'drizzle-orm';
+import { and, arrayContains, eq, gt, isNull, like } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { database } from './db';
 import { env } from './env';
+import type { SignIn } from './sign-in';
 
 export type CheckAnswer = (typeof checkAnswer.enumValues)[number];
 
 const parents = alias(members, 'parents');
 const claimedMembers = alias(members, 'claimed');
 
-/** The check behind a link, if it was sent to the person who is signed in. */
-export async function findCheck(token: string, sub: string) {
+/** The check behind a link, if the person it was sent to signed in with a passkey we know. */
+export async function findCheck(token: string, { sub, passkeyId }: SignIn) {
+  if (!passkeyId) return null;
   const { db } = await database();
   const [found] = await db
     .select({
@@ -45,6 +47,7 @@ export async function findCheck(token: string, sub: string) {
       and(
         eq(checks.tokenHash, hashToken(token)),
         eq(users.ssoSub, sub),
+        arrayContains(users.passkeyIds, [passkeyId]),
         eq(members.status, 'active'),
       ),
     );
@@ -74,8 +77,8 @@ export async function originalMessage({ message }: Found) {
  * Records an answer and, once it settles the case, queues the reply to the parent. Returns false if
  * the check isn't theirs to answer, was answered already or has expired.
  */
-export async function answerCheck(token: string, sub: string, answer: CheckAnswer) {
-  const found = await findCheck(token, sub);
+export async function answerCheck(token: string, signIn: SignIn, answer: CheckAnswer) {
+  const found = await findCheck(token, signIn);
   if (!found) return false;
   const { check, parent } = found;
   const { db, boss } = await database();
@@ -87,7 +90,7 @@ export async function answerCheck(token: string, sub: string, answer: CheckAnswe
 
     const recorded = await tx
       .update(checks)
-      .set({ answer, answeredSub: sub, answeredAt: new Date() })
+      .set({ answer, answeredSub: signIn.sub, answeredAt: new Date() })
       .where(and(eq(checks.id, check.id), isNull(checks.answer), gt(checks.expiresAt, new Date())))
       .returning({ id: checks.id });
     if (recorded.length === 0) return false;
@@ -98,7 +101,12 @@ export async function answerCheck(token: string, sub: string, answer: CheckAnswe
       caseId: current.id,
       actor: `member:${check.memberId}`,
       action: 'check.answered',
-      details: { answer, amountPaise: current.amountPaise, destination: current.destination },
+      details: {
+        answer,
+        amountPaise: current.amountPaise,
+        destination: current.destination,
+        passkey: signIn.passkeyId,
+      },
     });
 
     const answers = await tx.select().from(checks).where(eq(checks.caseId, current.id));
