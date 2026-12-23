@@ -44,7 +44,7 @@ const greeting: Record<Locale, (name: string) => string> = {
   hi: (name) => `नमस्ते ${name} जी,`,
 };
 
-/** The email for a parent. A bare line about money, with no greeting or name, reads like fraud to spam filters. */
+/** The email for a parent, signed so they can tell who it is from. */
 export function render(template: TemplateName, locale: Locale, parentName: string) {
   const { subject, text } = templates[template][locale];
   return { subject, text: `${greeting[locale](parentName)}\n\n${text}\n\nAsk Twice` };
