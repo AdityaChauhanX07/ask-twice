@@ -1,0 +1,21 @@
+name: Stop the server
+
+on: workflow_dispatch
+
+permissions:
+  id-token: write
+
+concurrency: deploy
+
+jobs:
+  stop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      # A server that is only shut down, not deallocated, still costs money.
+      - run: az vm deallocate --resource-group ask-twice --name server

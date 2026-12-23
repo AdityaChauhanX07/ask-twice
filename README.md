@@ -32,14 +32,14 @@ To receive real mail, turn off "Agents get only screened mail" in the Agentboxd 
 
 Everything runs on one Azure machine with 4 Arm cores and 8 GB of memory: Caddy for HTTPS, the web app, the worker, Postgres and the model. Only ports 80 and 443 are open.
 
-1. In Azure Cloud Shell, sign in to GitHub with `gh auth login`, clone this repository and run `infra/create-server.sh`. It prints the server's address.
+1. In Azure Cloud Shell, sign in to GitHub with `gh auth login`, clone this repository and run `infra/create-server.sh`. It prints the server's address. If your subscription can't use the default region or size, pass others: `infra/create-server.sh southcentralus Standard_B4pls_v2`.
 2. Point a DNS record at that address. In SSOJet, allow `https://<host>/auth/callback` as a redirect URL. In Agentboxd, register the webhook with `https://<host>/api/webhooks/agentboxd`.
 3. In the repository's Actions settings, add the variables `APP_HOST`, `SSOJET_DOMAIN` and `SSOJET_CLIENT_ID`, and the secrets `SSOJET_CLIENT_SECRET`, `AGENTBOXD_API_KEY` and `AGENTBOXD_WEBHOOK_SECRET`.
 4. Run the Deploy workflow. The first run downloads the model, so it takes longer.
 
 The workflow signs in to Azure with a token that GitHub issues for that run, so there's no server password or SSH key to keep. The database passwords and the encryption key are made on the server and never leave it. They are in `/opt/ask-twice/secrets.env`, and losing that file makes stored messages unreadable.
 
-The server turns itself off at 2 AM India time to save credit, and the next deploy starts it again. To keep it on, run `az vm auto-shutdown --resource-group ask-twice --name server --off`.
+To save credit, the Stop the server workflow turns it off, and it also turns itself off at 2 AM India time. The next deploy starts it again. To keep it on overnight, run `az vm auto-shutdown --resource-group ask-twice --name server --off`.
 
 ## How it fits together
 
