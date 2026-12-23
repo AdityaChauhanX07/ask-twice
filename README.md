@@ -10,7 +10,7 @@ Built for SyntaxHacks 2026.
 
 Working today: someone signs in with a passkey, names their parent and gets an Agentboxd address for the family. They invite the relatives Ask Twice can ask, who each join with a passkey, and print a card for the parent in Hindi and English.
 
-A message forwarded to that address opens a case and gets the "don't pay yet" reply in the same thread. The message, screenshots included, is then read by Gemma 3 4B, and the policy engine decides who has to look at it. If it names a relative, they get a link, sign in, see the original message and answer, and the parent is told what they said. After 10 minutes of silence the next contact is asked, and after 20 the parent is told it isn't confirmed. The guardian's view of past cases is next.
+A message forwarded to that address opens a case and gets the "don't pay yet" reply in the same thread. The message, screenshots included, is then read by Gemma 3 4B, and the policy engine decides who has to look at it. If it names a relative, they get a link, sign in, see the original message and answer, and the parent is told what they said. After 10 minutes of silence the next contact is asked, and after 20 the parent is told it isn't confirmed. Guardians see every case with a timeline that updates while it's going on. When a message can't be matched to a relative, they can call it a scam, name the person to ask, or close it after a phone call. Next is uploading a screenshot instead of forwarding an email.
 
 ## Run it locally
 
@@ -47,7 +47,7 @@ Some decisions worth knowing about:
 - **Nobody joins or leaves quietly.** Only a guardian can change a family, within 10 minutes of signing in with their passkey. Every guardian and parent gets an email when someone is added or removed. When someone joins, the guardians are asked to call them, because whoever has their mailbox could have accepted the invite.
 - **Replies are fixed templates.** Neither the model nor the forwarded message can put words in a reply to a parent.
 - **Message text is encrypted** with AES-256-GCM under a key kept outside the database. Job payloads and logs hold ids only.
-- **The audit log is append-only.** Events are hash-chained per family, and the role the app connects as has no `UPDATE` or `DELETE` on the table.
+- **The audit log is append-only.** Events are hash-chained per family, and the role the app connects as has no `UPDATE` or `DELETE` on the table. A case's timeline is that log in plain words, and the page checks the chain each time it's shown.
 - **Strangers get no answer.** Only a parent's registered address opens a case, and replies go to that address even if the message sets a different `Reply-To`.
 
 ## License
