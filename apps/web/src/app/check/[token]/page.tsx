@@ -1,8 +1,10 @@
 import { rupees } from '@ask-twice/core';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { type CheckAnswer, findCheck, isOpen, originalMessage } from '@/server/checks';
+import { type CheckAnswer, findCheck, isOpen } from '@/server/checks';
+import { originalMessage } from '@/server/message';
 import { requireSignIn } from '@/server/sign-in';
+import { Forwarded } from '../../forwarded';
 import { Page, UsePasskey } from '../../ui';
 import { answer } from './actions';
 
@@ -36,7 +38,6 @@ export default async function CheckPage({ params }: { params: Promise<{ token: s
     );
   }
 
-  const { text, screenshots } = await originalMessage(found);
   const amount = claim.amountPaise === null ? null : rupees(claim.amountPaise);
   return (
     <Page title={`Did ${isThem ? 'you' : claimed.name} send this to ${parent.name}?`}>
@@ -44,26 +45,7 @@ export default async function CheckPage({ params }: { params: Promise<{ token: s
         {parent.name} got this message. It says it’s from {isThem ? 'you' : claimed.name}.
         {!isThem && ` We haven’t been able to confirm it with ${claimed.name}.`}
       </p>
-      <figure className="mt-6 rounded-lg border border-line p-4">
-        <figcaption className="text-base text-muted">What {parent.name} forwarded</figcaption>
-        {text && <p className="mt-2 whitespace-pre-wrap break-words">{text}</p>}
-        {screenshots.map((position) => (
-          <a
-            key={position}
-            href={`/check/${token}/screenshot/${position}`}
-            target="_blank"
-            rel="noreferrer"
-            className="mt-3 block max-w-sm"
-          >
-            {/* biome-ignore lint/performance/noImgElement: private, so it must not be cached */}
-            <img
-              src={`/check/${token}/screenshot/${position}`}
-              alt="The screenshot they forwarded. Opens full size."
-              className="w-full rounded border border-line"
-            />
-          </a>
-        ))}
-      </figure>
+      <Forwarded parent={parent.name} message={await originalMessage(found.message)} path={path} />
 
       {(amount || claim.destination) && (
         <p className="mt-6">
