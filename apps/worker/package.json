@@ -1,0 +1,19 @@
+{
+  "name": "@ask-twice/worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch --env-file-if-exists=../../.env src/index.ts",
+    "start": "node src/index.ts",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@ask-twice/core": "workspace:*",
+    "@ask-twice/db": "workspace:*",
+    "agentboxd": "^0.4.0",
+    "drizzle-orm": "^0.45.4",
+    "pg-boss": "^12.43.0",
+    "pino": "^10.4.0",
+    "zod": "^4.6.7"
+  }
+}
