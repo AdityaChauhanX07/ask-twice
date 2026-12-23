@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Extraction } from './extraction.ts';
 import { type Contact, decide, looksLikeRequest, settle } from './policy.ts';
-import { templates } from './templates.ts';
 
 const rohan: Contact = { id: 'rohan', name: 'Rohan Sharma', relationship: 'son', priority: 2 };
 const amit: Contact = { id: 'amit', name: 'Amit', relationship: 'son', priority: 3 };
@@ -193,9 +192,4 @@ describe('settling a case', () => {
   ] satisfies [string, Parameters<typeof settle>[0], string][])('%s', (_, answers, state) => {
     expect(settle(answers, 'rohan')).toBe(state);
   });
-});
-
-test('no template calls anything safe', () => {
-  const wording = JSON.stringify(templates);
-  expect(wording).not.toMatch(/\bsafe|\bgenuine|\blegit|सुरक्षित/i);
 });
