@@ -22,6 +22,10 @@ fi
 settings=../settings.env
 for name in COMMIT APP_HOST AGENTBOXD_API_KEY AGENTBOXD_WEBHOOK_SECRET \
   SSOJET_DOMAIN SSOJET_CLIENT_ID SSOJET_CLIENT_SECRET; do
+  if [ -z "${!name:-}" ]; then
+    echo "$name is missing from the repository's Actions settings" >&2
+    exit 1
+  fi
   printf "%s='%s'\n" "$name" "${!name}"
 done >"$settings"
 
