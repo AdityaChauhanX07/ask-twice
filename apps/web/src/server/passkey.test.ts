@@ -44,7 +44,13 @@ function lastUsed(passkeys: Record<string, string | null>) {
     Response.json(
       String(url).endsWith('/oauth2/token')
         ? { access_token: 'management-token' }
-        : { passkeys: Object.entries(passkeys).map(([id, at]) => ({ id, last_used_at: at })) },
+        : {
+            passkeys: Object.entries(passkeys).map(([id, at]) => ({
+              id,
+              created_at: '2026-12-01T00:00:00Z',
+              last_used_at: at,
+            })),
+          },
     ),
   );
 }
@@ -73,6 +79,18 @@ test.each([
   ['before', -5],
 ])('a sign-in %s the passkey was used was made with an emailed code', async (_, seconds) => {
   expect(await passkeyUsed(session(seconds))).toBeNull();
+});
+
+test('making a passkey counts as using it', async () => {
+  const created_at = new Date(usedAt).toISOString();
+  ssojet.mockImplementation(async (url) =>
+    Response.json(
+      String(url).endsWith('/oauth2/token')
+        ? { access_token: 'management-token' }
+        : { passkeys: [{ id: 'brand-new', created_at }] },
+    ),
+  );
+  expect(await passkeyUsed(session(2))).toBe('brand-new');
 });
 
 test('later use of the passkey on another device doesn’t change an earlier session', async () => {
