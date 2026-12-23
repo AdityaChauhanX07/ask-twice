@@ -1,0 +1,2 @@
+CREATE TYPE "public"."contact_relationship" AS ENUM('son', 'daughter', 'grandchild', 'sibling', 'spouse', 'other_relative', 'friend');--> statement-breakpoint
+ALTER TABLE "members" ALTER COLUMN "relationship" SET DATA TYPE "public"."contact_relationship" USING "relationship"::"public"."contact_relationship";
