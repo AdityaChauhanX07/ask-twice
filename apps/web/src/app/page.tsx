@@ -1,4 +1,5 @@
 import { templates } from '@ask-twice/core';
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 export default function Home() {
@@ -11,6 +12,15 @@ export default function Home() {
       <p className="mt-6 max-w-xl text-muted text-xl">
         Scammers message parents pretending to be their children. A good fake reads exactly like the
         real thing, so we don’t judge the wording. We check with the person it claims to be.
+      </p>
+      <p className="mt-8">
+        <Link
+          href="/family"
+          prefetch={false}
+          className="inline-block rounded-lg bg-ink px-5 py-3 font-semibold text-white"
+        >
+          Set it up for your parent
+        </Link>
       </p>
 
       <h2 className="mt-16 font-extrabold text-2xl">One afternoon in the Sharma family</h2>

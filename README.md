@@ -8,7 +8,9 @@ Built for SyntaxHacks 2026.
 
 ## Status
 
-Working today: a parent's forward arrives through an Agentboxd inbox, opens a case and gets the "don't pay yet" reply in the same thread. The message, screenshots included, is then read by Gemma 3 4B, and the policy engine decides who has to look at it. If it names a relative, they get a link, sign in, see the original message and answer, and the parent is told what they said. After 10 minutes of silence the next contact is asked, and after 20 the parent is told it isn't confirmed. Family setup and the guardian's view are next.
+Working today: someone signs in with a passkey, names their parent and gets an Agentboxd address for the family. They invite the relatives Ask Twice can ask, who each join with a passkey, and print a card for the parent in Hindi and English.
+
+A message forwarded to that address opens a case and gets the "don't pay yet" reply in the same thread. The message, screenshots included, is then read by Gemma 3 4B, and the policy engine decides who has to look at it. If it names a relative, they get a link, sign in, see the original message and answer, and the parent is told what they said. After 10 minutes of silence the next contact is asked, and after 20 the parent is told it isn't confirmed. The guardian's view of past cases is next.
 
 ## Run it locally
 
@@ -24,7 +26,7 @@ pnpm dev                # web on http://localhost:3000, plus the worker
 
 `pnpm test` needs the database and Tesseract, but not the model. It creates a throwaway one per test file.
 
-To receive real mail, turn off "Agents get only screened mail" in the Agentboxd workspace settings, since forwarded scams are what it holds back. Then register a webhook in Agentboxd for `message.received`, with the `envelope` payload, pointing at `/api/webhooks/agentboxd`. Without it, the worker still finds new mail by polling once a minute. Gmail files mail from Agentboxd's shared domain as spam, so add a filter that never sends the inbox's address there.
+To receive real mail, turn off "Agents get only screened mail" in the Agentboxd workspace settings, since forwarded scams are what it holds back. Then register a webhook in Agentboxd for `message.received`, with the `envelope` payload, pointing at `/api/webhooks/agentboxd`. Without it, the worker still finds new mail by polling once a minute. Gmail files mail from Agentboxd's shared domain as spam, so the family page explains how to add a filter, and shows whether the parent has confirmed that our email reached them. Agentboxd's free plan has 10 inboxes, and each family uses one.
 
 ## How it fits together
 
@@ -41,7 +43,8 @@ Some decisions worth knowing about:
 - **Nothing invented is passed on.** The model sometimes completes an address that a screenshot cut off. An amount or destination is kept only if the message really contains it.
 - **Unread is not the same as harmless.** If a photo is too blurred to read, or the attachment is a PDF, the parent is asked to resend it. They are never told that nothing was asked.
 - **A link isn't enough to answer.** It works once, for 20 minutes, and only for the SSOJet account of the person it was sent to. Anyone else gets a 404 that doesn't say what the check is about.
-- **An emailed code isn't enough either.** SSOJet also signs people in with a code sent to their email, and its tokens don't say which method was used. So Ask Twice looks up when the person's passkeys were last used. The passkey has to be one they had when they joined the family, its last use has to match the sign-in to within seconds, and each use counts for one session. If two sessions claim the same use, neither can answer.
+- **An emailed code isn't enough either.** SSOJet also signs people in with a code sent to their email, and its tokens don't say which method was used. So Ask Twice looks up when the person's passkeys were last used. The passkey has to be the one they joined this family with, its last use has to match the sign-in to within seconds, and each use counts for one session. If two sessions claim the same use, neither can answer.
+- **Nobody joins or leaves quietly.** Only a guardian can change a family, within 10 minutes of signing in with their passkey. Every guardian and parent gets an email when someone is added or removed. When someone joins, the guardians are asked to call them, because whoever has their mailbox could have accepted the invite.
 - **Replies are fixed templates.** Neither the model nor the forwarded message can put words in a reply to a parent.
 - **Message text is encrypted** with AES-256-GCM under a key kept outside the database. Job payloads and logs hold ids only.
 - **The audit log is append-only.** Events are hash-chained per family, and the role the app connects as has no `UPDATE` or `DELETE` on the table.
