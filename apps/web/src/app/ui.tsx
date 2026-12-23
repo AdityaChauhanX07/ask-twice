@@ -1,11 +1,27 @@
 import { contactRelationships } from '@ask-twice/core';
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { loginUrl } from '@/server/sign-in';
 
-export function Page({ title, children }: { title: string; children: ReactNode }) {
+type Back = { href: string; label: string };
+
+export function Page({
+  title,
+  back,
+  children,
+}: {
+  title: string;
+  back?: Back;
+  children: ReactNode;
+}) {
   return (
     <main className="mx-auto max-w-xl px-5 py-10">
       <p className="font-extrabold print:hidden">Ask Twice</p>
+      {back && (
+        <Link href={back.href} className="mt-6 block text-base text-muted underline">
+          {back.label}
+        </Link>
+      )}
       <h1 className="mt-8 mb-4 font-extrabold text-3xl leading-tight">{title}</h1>
       {children}
     </main>
@@ -37,7 +53,7 @@ export function SignOut() {
   );
 }
 
-const control = 'mt-1 w-full rounded-lg border border-muted bg-white px-3 py-2 font-normal';
+export const control = 'mt-1 w-full rounded-lg border border-muted bg-white px-3 py-2 font-normal';
 
 export function Field({
   label,
@@ -111,5 +127,21 @@ export function Problem({ children }: { children: ReactNode }) {
     <p role="alert" className="my-4 rounded-lg bg-hold px-4 py-3">
       {children}
     </p>
+  );
+}
+
+const inIndia = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata',
+  day: 'numeric',
+  month: 'short',
+  hour: 'numeric',
+  minute: '2-digit',
+});
+
+export function Time({ at }: { at: Date }) {
+  return (
+    <time dateTime={at.toISOString()} className="text-base text-muted">
+      {inIndia.format(at)}
+    </time>
   );
 }

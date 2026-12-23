@@ -12,5 +12,5 @@ export async function create(form: FormData) {
   if (!details.success) redirect('/family/new?problem=invalid');
 
   const { familyId, problem } = await createFamily(signIn, details.data);
-  redirect(familyId ? `/family/${familyId}` : `/family/new?problem=${problem}`);
+  redirect(familyId ? `/family/${familyId}/people` : `/family/new?problem=${problem}`);
 }
