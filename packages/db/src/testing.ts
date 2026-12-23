@@ -23,7 +23,9 @@ export async function testDatabase() {
   await setUpDatabase(owner.href, app.href);
   await admin.query("select pg_advisory_unlock(hashtext('asktwice_app'))");
 
-  const { db, close } = connect(app.href);
+  const { db, close } = connect(app.href, (error) => {
+    throw error;
+  });
   return {
     db,
     url: app.href,

@@ -1,4 +1,10 @@
-import { destinationKinds, locales, requestTypes, routes } from '@ask-twice/core';
+import {
+  destinationKinds,
+  locales,
+  requestTypes,
+  routes,
+  type TemplateName,
+} from '@ask-twice/core';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -203,7 +209,7 @@ export const outboundMessages = pgTable(
     memberId: uuid()
       .notNull()
       .references(() => members.id),
-    template: text().notNull(),
+    template: text().$type<TemplateName>().notNull(),
     locale: locale().notNull(),
     idempotencyKey: text().notNull().unique('outbound_messages_idempotency_key_key'),
     status: outboundStatus().notNull().default('queued'),
