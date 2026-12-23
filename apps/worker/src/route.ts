@@ -1,7 +1,16 @@
 import { type Decision, decide, extractionSchema, quotedClaim } from '@ask-twice/core';
-import { audit, cases, extractions, type Jobs, members, messages, queueEmail } from '@ask-twice/db';
+import {
+  audit,
+  canAnswer,
+  cases,
+  extractions,
+  type Jobs,
+  members,
+  messages,
+  queueEmail,
+} from '@ask-twice/db';
 import { and, desc, eq } from 'drizzle-orm';
-import { ask, canAnswer } from './checks.ts';
+import { ask } from './checks.ts';
 import type { Deps } from './deps.ts';
 import { readableText } from './text.ts';
 

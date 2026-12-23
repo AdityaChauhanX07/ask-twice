@@ -4,6 +4,7 @@ import {
   renderCheck,
   renderInvite,
   renderReview,
+  renderScam,
   renderUnverified,
   renderVerdict,
 } from '@ask-twice/core';
@@ -87,13 +88,14 @@ function write(deps: Deps, queued: Queued): Promise<Written> {
 const parents = alias(members, 'parents');
 const claimedMembers = alias(members, 'claimed');
 const relatives = alias(members, 'relatives');
+const closers = alias(members, 'closers');
 
 type FamilyTemplate = 'invite' | Parameters<typeof renderChange>[2]['what'];
 type CaseTemplate = Exclude<Queued['outbound']['template'], FamilyTemplate>;
 
 async function writeAboutCase(
   { db, dataKey, appUrl }: Deps,
-  { outbound, to }: Queued,
+  { outbound, to, family }: Queued,
   template: CaseTemplate,
 ): Promise<Written> {
   const [about] = await db
@@ -102,6 +104,7 @@ async function writeAboutCase(
       parent: parents.name,
       claimed: claimedMembers.name,
       relative: relatives.name,
+      closedBy: closers.name,
       messageId: messages.providerMessageId,
     })
     .from(outboundMessages)
@@ -111,17 +114,24 @@ async function writeAboutCase(
     .leftJoin(claimedMembers, eq(claimedMembers.id, cases.claimedMemberId))
     .leftJoin(checks, eq(checks.id, outboundMessages.checkId))
     .leftJoin(relatives, eq(relatives.id, checks.memberId))
+    .leftJoin(closers, eq(closers.id, cases.closedBy))
     .where(eq(outboundMessages.id, outbound.id));
   if (!about) throw new Error(`${template} email ${outbound.id} has no case`);
 
-  const { case: current, parent, claimed, relative, messageId } = about;
+  const { case: current, parent, claimed, relative, closedBy, messageId } = about;
   const { locale, checkId } = outbound;
   const replyTo = messageId;
   switch (template) {
     case 'unverified':
       return { replyTo, ...renderUnverified(locale, to.name, claimed) };
     case 'review':
-      return renderReview(locale, to.name, parent);
+      return renderReview(locale, to.name, {
+        parent,
+        url: new URL(`/family/${family.id}/cases/${current.id}`, appUrl).href,
+      });
+    case 'scam':
+      if (!closedBy) throw new Error(`scam email ${outbound.id} has no guardian`);
+      return { replyTo, ...renderScam(locale, to.name, closedBy) };
     case 'check':
     case 'confirmed':
     case 'denied': {

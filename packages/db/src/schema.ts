@@ -205,6 +205,8 @@ export const cases = pgTable(
     flags: text().array().notNull().default([]),
     createdAt: createdAt(),
     closedAt: timestamp({ withTimezone: true }),
+    // Whose answer or decision closed it. Null when it closed without one.
+    closedBy: uuid().references(() => members.id),
   },
   (t) => [index().on(t.familyId, t.createdAt)],
 );

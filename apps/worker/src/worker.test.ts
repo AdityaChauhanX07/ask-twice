@@ -577,6 +577,29 @@ describe('acting on a message', () => {
       ['aditi@example.com', 'Please call Sunita now'],
       ['kabir@example.com', 'Please call Sunita now'],
     ]);
+    const { id } = (await theCase())!;
+    expect(sendNew.mock.calls[0]![0].text).toContain(
+      `https://asktwice.example/family/${family.id}/cases/${id}`,
+    );
+  });
+
+  test('the parent hears which guardian recognised a scam', async () => {
+    const [aditi] = await database.db
+      .insert(members)
+      .values({ familyId: family.id, role: 'guardian', name: 'Aditi', email: 'aditi@example.com' })
+      .returning();
+    const { messageId } = await read(null);
+    await route(deps, { messageId });
+    const { id: caseId } = (await theCase())!;
+    await database.db.update(cases).set({ state: 'denied', closedBy: aditi!.id });
+    await database.db.transaction((tx) =>
+      queueEmail(boss, tx, { caseId, template: 'scam', to: mum }),
+    );
+    await sendQueued();
+
+    expect(reply.mock.calls.map(([email]) => email)).toContainEqual(
+      expect.objectContaining({ to: mum.email, text: expect.stringContaining('Aditi') }),
+    );
   });
 
   describe('when nobody answers', () => {
@@ -642,6 +665,21 @@ describe('acting on a message', () => {
       expect(await asked()).toEqual([rohan.id, priya.id]);
       await escalate(deps, { caseId, after: 2 });
       expect(await asked()).toEqual([rohan.id, priya.id, meera.id]);
+    });
+
+    test('the person a guardian recognised is asked first, whatever their priority', async () => {
+      const priya = await addContact('Priya', 9);
+      const { messageId } = await read(null);
+      await route(deps, { messageId });
+      const { id: caseId } = (await theCase())!;
+      await database.db.update(cases).set({ state: 'checking', claimedMemberId: priya.id });
+
+      await escalate(deps, { caseId, after: 0 });
+      expect(await asked()).toEqual([priya.id]);
+      await escalate(deps, { caseId, after: 1 });
+      expect(await asked()).toEqual([priya.id, rohan.id]);
+      const events = await database.db.select().from(auditEvents);
+      expect(events.filter(({ action }) => action === 'case.escalated')).toHaveLength(1);
     });
 
     test('the second contact is asked about the person named', async () => {

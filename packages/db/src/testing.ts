@@ -29,7 +29,13 @@ export async function testDatabase() {
   return {
     db,
     url: app.href,
-    ownerUrl: owner.href,
+    /** Runs a query with rights the app doesn't have. */
+    async asOwner(query: string, values?: unknown[]) {
+      const client = new pg.Client(owner.href);
+      await client.connect();
+      await client.query(query, values);
+      await client.end();
+    },
     async drop() {
       await close();
       await admin.query(`drop database ${name}`);

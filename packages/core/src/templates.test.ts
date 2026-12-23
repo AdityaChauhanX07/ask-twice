@@ -5,6 +5,7 @@ import {
   renderCheck,
   renderInvite,
   renderReview,
+  renderScam,
   renderUnverified,
   renderVerdict,
   templates,
@@ -66,7 +67,8 @@ test('nothing we send calls a message or a payment safe', () => {
     locales.flatMap((locale) => [
       renderUnverified(locale, 'Sunita', 'Rohan'),
       renderUnverified(locale, 'Sunita', null),
-      renderReview(locale, 'Aditi', 'Sunita'),
+      renderReview(locale, 'Aditi', { parent: 'Sunita', url: 'https://asktwice.example/family' }),
+      renderScam(locale, 'Sunita', 'Aditi'),
       ...(['guardian', 'parent', 'contact'] as const).flatMap((role) => [
         renderInvite(locale, 'Rohan', {
           role,
