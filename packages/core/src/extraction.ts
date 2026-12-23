@@ -2,7 +2,8 @@ import { z } from 'zod';
 
 export const requestTypes = ['money', 'otp_or_code', 'gift_card', 'click_link', 'none'] as const;
 
-export const relationships = [
+/** Who a trusted contact can be to the parent. */
+export const contactRelationships = [
   'son',
   'daughter',
   'grandchild',
@@ -10,6 +11,10 @@ export const relationships = [
   'spouse',
   'other_relative',
   'friend',
+] as const;
+
+export const relationships = [
+  ...contactRelationships,
   'boss',
   'bank',
   'police',

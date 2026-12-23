@@ -3,7 +3,7 @@ export type Locale = (typeof locales)[number];
 
 // Everything we email is written here. Nothing from the model or the forwarded message goes into
 // a parent-facing reply except through a named slot.
-const templates = {
+export const templates = {
   // Sent before the message has been read, so it can't name a relative yet.
   pause: {
     en: {
@@ -13,6 +13,26 @@ const templates = {
     hi: {
       subject: 'अभी पैसे मत भेजिए, हम पता कर रहे हैं',
       text: 'अभी पैसे मत भेजिए और कोई कोड मत बताइए। हम आपके परिवार से पूछ रहे हैं कि यह संदेश सच में उन्होंने भेजा है या नहीं। 20 मिनट के अंदर आपको जवाब मिलेगा।',
+    },
+  },
+  nothing_asked: {
+    en: {
+      subject: 'Nothing to pay in this message',
+      text: 'This message doesn’t ask for money or a code. If someone asks later, forward that too.',
+    },
+    hi: {
+      subject: 'इस संदेश में पैसे नहीं मांगे गए हैं',
+      text: 'इस संदेश में पैसे या कोड नहीं मांगे गए हैं। अगर बाद में कोई मांगे, तो वह संदेश भी हमें भेजें।',
+    },
+  },
+  resend: {
+    en: {
+      subject: 'We couldn’t read this message',
+      text: 'We couldn’t read this, so please don’t send any money yet. Send a clearer screenshot, or copy the text of the message.',
+    },
+    hi: {
+      subject: 'हम यह संदेश पढ़ नहीं पाए',
+      text: 'हम इसे पढ़ नहीं पाए, इसलिए अभी पैसे मत भेजिए। कृपया साफ़ स्क्रीनशॉट भेजें या संदेश का टेक्स्ट कॉपी करके भेजें।',
     },
   },
 } satisfies Record<string, Record<Locale, { subject: string; text: string }>>;
