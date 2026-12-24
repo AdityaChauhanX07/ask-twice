@@ -1,5 +1,13 @@
 import { extractionSchema } from '@ask-twice/core';
-import { attachments, enqueue, extractions, type Jobs, messages, seal } from '@ask-twice/db';
+import {
+  attachments,
+  enqueue,
+  extractions,
+  type Jobs,
+  messages,
+  seal,
+  unsealBytes,
+} from '@ask-twice/db';
 import { and, eq, isNull, like } from 'drizzle-orm';
 import type { Deps } from './deps.ts';
 import { readableText } from './text.ts';
@@ -44,8 +52,11 @@ async function readScreenshots({ db, mail, readImage, dataKey }: Deps, messageId
         isNull(attachments.ocrTextEnc),
       ),
     );
-  for (const { id, providerAttachmentId } of unread) {
-    const reading = await readImage(await mail.attachment(providerAttachmentId));
+  for (const { id, providerAttachmentId, imageEnc } of unread) {
+    const image = providerAttachmentId
+      ? await mail.attachment(providerAttachmentId)
+      : imageEnc && unsealBytes(imageEnc, id, dataKey);
+    const reading = image && (await readImage(image));
     if (!reading) continue;
     await db
       .update(attachments)

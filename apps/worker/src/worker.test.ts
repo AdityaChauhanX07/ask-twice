@@ -14,8 +14,10 @@ import {
   linkToken,
   members,
   messages,
+  openCase,
   outboundMessages,
   queueEmail,
+  seal,
   unseal,
   users,
 } from '@ask-twice/db';
@@ -582,6 +584,39 @@ describe('acting on a message', () => {
     expect(sendNew.mock.calls[0]![0].text).toContain(
       `https://asktwice.example/family/${family.id}/cases/${id}`,
     );
+  });
+
+  test('a picture from our own page is read and answered without an email to go by', async () => {
+    const messageId = randomUUID();
+    const picture = randomUUID();
+    await database.db.transaction(async (tx) => {
+      const { id: senderId, email: fromEmail, familyId } = mum;
+      const rawTextEnc = seal('', messageId, dataKey);
+      await tx.insert(messages).values({
+        id: messageId,
+        familyId,
+        senderId,
+        fromEmail,
+        rawTextEnc,
+        receivedAt: new Date(),
+      });
+      const imageEnc = seal(Buffer.from('screenshot'), picture, dataKey);
+      const files = [{ id: picture, messageId, contentType: 'image/webp', imageEnc }];
+      await openCase(boss, tx, { messageId, parent: mum, files });
+    });
+    readImage.mockImplementation(async (image) =>
+      image.toString() === 'screenshot' ? { text: 'Kal milte hain', confidence: 93 } : null,
+    );
+    answers(JSON.stringify(nothing));
+    await extract(deps, { messageId });
+    await route(deps, { messageId });
+    await sendQueued();
+
+    expect(askModel).toHaveBeenCalledExactlyOnceWith('Kal milte hain');
+    expect(await theCase()).toMatchObject({ route: 'none_needed', state: 'closed' });
+    expect(attachment).not.toHaveBeenCalled();
+    expect(reply).not.toHaveBeenCalled();
+    expect(sendNew.mock.calls.map(([email]) => email.to)).toEqual([mum.email]);
   });
 
   test('the parent hears which guardian recognised a scam', async () => {

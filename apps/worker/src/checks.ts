@@ -18,8 +18,6 @@ import type { Deps } from './deps.ts';
 
 const linkMinutes = 20;
 const escalateMinutes = 10;
-/** What the pause reply promises the parent, counted from when their message came in. */
-const replyMinutes = 20;
 
 const minutesFromNow = (minutes: number) => new Date(Date.now() + minutes * 60_000);
 
@@ -84,10 +82,6 @@ export async function escalate(deps: Deps, { caseId, after }: Jobs['escalate']) 
       await giveUp(deps, tx, current);
     }
   });
-}
-
-export function scheduleTimeout({ boss }: Deps, tx: Tx, caseId: string) {
-  return enqueue(boss, tx, 'timeout', { caseId }, { startAfter: minutesFromNow(replyMinutes) });
 }
 
 /** Keeps the promise in the pause reply, whatever the case is still waiting for. */

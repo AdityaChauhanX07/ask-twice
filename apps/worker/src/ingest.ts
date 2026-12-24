@@ -1,19 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { bareAddress } from '@ask-twice/core';
 import {
-  attachments,
   audit,
-  cases,
-  enqueue,
   families,
   type Jobs,
   members,
   messages,
+  openCase,
   queueEmail,
   seal,
 } from '@ask-twice/db';
 import { and, eq, ne } from 'drizzle-orm';
-import { scheduleTimeout } from './checks.ts';
 import type { Deps } from './deps.ts';
 
 /** Stores a new message and, if a parent sent it, opens a case and queues the pause reply. */
@@ -86,30 +83,13 @@ export async function ingest(deps: Deps, { messageId }: Jobs['ingest']) {
     if (!opensCase) return;
 
     // Withheld mail comes without its attachments, whatever the type says.
-    const files = mailed.attachments ?? [];
-    if (files.length > 0) {
-      await tx.insert(attachments).values(
-        files.map((file, position) => ({
-          messageId: id,
-          providerAttachmentId: file.id,
-          contentType: file.content_type,
-          position,
-        })),
-      );
-    }
-
-    const caseId = randomUUID();
-    await tx.insert(cases).values({ id: caseId, familyId: family.id, messageId: id });
-    await audit(tx, {
-      familyId: family.id,
-      caseId,
-      actor: `member:${parent.id}`,
-      action: 'case.opened',
-      details: { attachments: files.length },
-    });
-
+    const files = (mailed.attachments ?? []).map((file, position) => ({
+      messageId: id,
+      providerAttachmentId: file.id,
+      contentType: file.content_type,
+      position,
+    }));
+    const caseId = await openCase(boss, tx, { messageId: id, parent, files });
     await queueEmail(boss, tx, { caseId, template: 'pause', to: parent });
-    await enqueue(boss, tx, 'extract', { messageId: id });
-    await scheduleTimeout(deps, tx, caseId);
   });
 }

@@ -11,6 +11,7 @@ import {
   members,
   messages,
   queueEmail,
+  scheduleTimeout,
   type Tx,
 } from '@ask-twice/db';
 import { and, asc, count, desc, eq, isNull, max } from 'drizzle-orm';
@@ -21,13 +22,12 @@ import type { Member } from './families';
 import { describe } from './timeline';
 
 export const casesShown = 50;
-const replyMinutes = 20;
 
 const parents = alias(members, 'parents');
 const claimedMembers = alias(members, 'claimed');
 const closers = alias(members, 'closers');
 
-const withPeople = (db: Db) =>
+export const withPeople = (db: Db) =>
   db
     .select({
       case: cases,
@@ -166,8 +166,7 @@ export function askContact(guardian: Member, caseId: string, contactId: string) 
     await log(tx, guardian, caseId, 'case.assigned', { to: contact.id });
     await enqueue(boss, tx, 'escalate', { caseId, after: 0 });
     // The first deadline may have passed while the case was waiting for the guardian.
-    const startAfter = new Date(Date.now() + replyMinutes * 60_000);
-    await enqueue(boss, tx, 'timeout', { caseId }, { startAfter });
+    await scheduleTimeout(boss, tx, caseId);
   });
 }
 

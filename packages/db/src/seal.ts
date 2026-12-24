@@ -10,22 +10,26 @@ export function encryptionKey(base64: string): Buffer {
 }
 
 /**
- * AES-256-GCM, stored as iv | tag | ciphertext. `rowId` is authenticated with the text, so a
+ * AES-256-GCM, stored as iv | tag | ciphertext. `rowId` is authenticated with the content, so a
  * sealed value copied onto another row won't open there.
  */
-export function seal(text: string, rowId: string, key: Buffer): Buffer {
+export function seal(content: string | Buffer, rowId: string, key: Buffer): Buffer {
   const iv = randomBytes(IV_BYTES);
   const cipher = createCipheriv('aes-256-gcm', key, iv).setAAD(Buffer.from(rowId));
-  const ciphertext = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
+  const ciphertext = Buffer.concat([cipher.update(Buffer.from(content)), cipher.final()]);
   return Buffer.concat([iv, cipher.getAuthTag(), ciphertext]);
 }
 
 export function unseal(sealed: Buffer, rowId: string, key: Buffer): string {
+  return unsealBytes(sealed, rowId, key).toString('utf8');
+}
+
+export function unsealBytes(sealed: Buffer, rowId: string, key: Buffer): Buffer {
   const iv = sealed.subarray(0, IV_BYTES);
   const tag = sealed.subarray(IV_BYTES, IV_BYTES + TAG_BYTES);
   const decipher = createDecipheriv('aes-256-gcm', key, iv, { authTagLength: TAG_BYTES })
     .setAAD(Buffer.from(rowId))
     .setAuthTag(tag);
   const ciphertext = sealed.subarray(IV_BYTES + TAG_BYTES);
-  return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
+  return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
 }

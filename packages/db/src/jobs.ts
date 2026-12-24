@@ -57,6 +57,15 @@ export function enqueue<Q extends keyof Jobs>(
   return boss.send(queue, job, { ...options, db: fromDrizzle(tx, sql) });
 }
 
+/** What we promise a parent, counted from when their message came in. */
+const replyMinutes = 20;
+
+/** Has the worker tell the parent something in time, whatever the case is still waiting for. */
+export function scheduleTimeout(boss: PgBoss, tx: Tx, caseId: string) {
+  const startAfter = new Date(Date.now() + replyMinutes * 60_000);
+  return enqueue(boss, tx, 'timeout', { caseId }, { startAfter });
+}
+
 export function enqueueIngest(boss: PgBoss, messageId: string) {
   return boss.send('ingest', { messageId } satisfies Jobs['ingest'], { singletonKey: messageId });
 }
