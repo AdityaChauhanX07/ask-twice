@@ -8,11 +8,13 @@ Built for SyntaxHacks 2026.
 
 ## Try it
 
-Open [asktwice.adityachauhan.dev/demo](https://asktwice.adityachauhan.dev/demo) and sign in with your email and a passkey. You play Rohan. Send one of five sample messages as his made-up mother Sunita, or write your own, then answer the email you get and watch what she is told. It takes about two minutes. Sunita is the only part that isn't real: she has no mailbox, so her replies are shown on the page.
+Open [asktwice.adityachauhan.dev](https://asktwice.adityachauhan.dev) and plug the red cord in under Rohan's name. [The same check on both phones](https://asktwice.adityachauhan.dev/demo) shows what his mother sees meanwhile. Neither needs an account. Both are replays of a made-up message with the app's real replies: no model runs and nothing is sent.
+
+[The live demo](https://asktwice.adityachauhan.dev/demo/live) is the real thing, so it asks for your email and a passkey. You play Rohan. Send one of five sample messages as his made-up mother Sunita, or write your own, then answer the email you get and watch what she is told. It takes about two minutes. Sunita is the only part that isn't real: she has no mailbox, so her replies are shown on the page.
 
 ## Status
 
-Working today: someone signs in with a passkey, names their parent and gets an Agentboxd address for the family. They invite the relatives Ask Twice can ask, who each join with a passkey, and print a card for the parent in Hindi and English.
+Working today: someone names their parent and the relatives Ask Twice can ask, makes a passkey, and gets an Agentboxd address for the family. The relatives each join with a passkey of their own, and there's a card to print for the parent in Hindi and English.
 
 A message forwarded to that address opens a case and gets the "don't pay yet" reply in the same thread. The message, screenshots included, is then read by our own fine-tune of Qwen3.5 4B ([how well it does](docs/eval-report.md)), and the policy engine decides who has to look at it. If it names a relative, they get a link, sign in, see the original message and answer, and the parent is told what they said. After 10 minutes of silence the next contact is asked, and after 20 the parent is told it isn't confirmed. Guardians see every case with a timeline that updates while it's going on. When a message can't be matched to a relative, they can call it a scam, name the person to ask, or close it after a phone call.
 
