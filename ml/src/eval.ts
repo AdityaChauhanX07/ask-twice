@@ -20,12 +20,12 @@ const model = llamaServer(values.url);
 const answers = [];
 let name = '';
 for (const line of lines.slice(0, values.limit ? Number(values.limit) : undefined)) {
-  const [, { content: text }, { content: expected }] = JSON.parse(line).messages;
+  const { text, completion } = JSON.parse(line);
   const started = performance.now();
   const { version, reply } = await model.extract(text);
   const seconds = (performance.now() - started) / 1000;
   name = version;
-  answers.push({ text, label: JSON.parse(expected) as Extraction, answer: read(reply), seconds });
+  answers.push({ text, label: JSON.parse(completion) as Extraction, answer: read(reply), seconds });
 }
 
 const results = new URL('../data/results/', import.meta.url);
