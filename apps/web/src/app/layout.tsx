@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Mukta } from 'next/font/google';
+import { connection } from 'next/server';
 import type { ReactNode } from 'react';
 import './globals.css';
 
@@ -16,7 +17,9 @@ export const metadata: Metadata = {
     'When a message claims to be family and asks for money, Ask Twice checks with the real person before anyone pays.',
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // A page rendered at build time would have no nonce, and its scripts would be blocked.
+  await connection();
   return (
     <html lang="en" className={mukta.variable}>
       <body className="bg-white font-sans text-ink text-lg leading-relaxed antialiased">

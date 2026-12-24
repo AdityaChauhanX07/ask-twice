@@ -1,5 +1,13 @@
 {$APP_HOST} {
 	encode zstd gzip
 	header Strict-Transport-Security max-age=31536000
+	@uploads path /send/*
+	request_body @uploads {
+		max_size 26MB
+	}
+	@others not path /send/*
+	request_body @others {
+		max_size 1MB
+	}
 	reverse_proxy web:3000
 }
