@@ -1,29 +1,28 @@
 import { expect, test } from 'vitest';
 import {
   locales,
+  type ReplyTemplate,
   renderChange,
   renderCheck,
   renderInvite,
+  renderReply,
   renderReview,
-  renderScam,
-  renderUnverified,
-  renderVerdict,
   templates,
 } from './templates.ts';
 
-const rohan = { relative: 'Rohan', claimed: 'Rohan' };
+const rohan = { by: 'Rohan', claimed: 'Rohan' };
 const claim = { amountPaise: 2_000_000, destination: 'rohan.k@examplebank' };
 const nothing = { amountPaise: null, destination: null };
 
 test('a yes names exactly what was confirmed', () => {
-  const { text } = renderVerdict('confirmed', 'en', 'Sunita', { ...rohan, ...claim });
+  const { text } = renderReply('confirmed', 'en', { ...rohan, ...claim });
   expect(text).toBe(
-    'Hello Sunita,\n\nRohan confirmed they sent this, asking for ₹20,000 to rohan.k@examplebank. Before you pay, check that the amount and the address match exactly.\n\nAsk Twice',
+    'Rohan confirmed they sent this, asking for ₹20,000 to rohan.k@examplebank. Before you pay, check that the amount and the address match exactly.',
   );
 });
 
 test('a yes to a message we could not read an amount from sends the parent back to ask', () => {
-  const { text } = renderVerdict('confirmed', 'en', 'Sunita', { ...rohan, ...nothing });
+  const { text } = renderReply('confirmed', 'en', { ...rohan, ...nothing });
   expect(text).toContain('ask them how much and where to');
 });
 
@@ -48,27 +47,26 @@ test('someone else in the family is asked about the person named, not about them
   expect(email.subject).toBe('Did Rohan send this to Sunita?');
   expect(email.text).toContain('We haven’t been able to confirm it with Rohan.');
 
-  const verdict = { relative: 'Priya', claimed: 'Rohan', ...claim };
-  expect(renderVerdict('denied', 'en', 'Sunita', verdict)).toMatchObject({
+  const answered = { by: 'Priya', claimed: 'Rohan', ...claim };
+  expect(renderReply('denied', 'en', answered)).toMatchObject({
     subject: 'Don’t pay. Rohan did not send this',
     text: expect.stringContaining('Priya says Rohan did NOT send this.'),
   });
 });
 
 test('nothing we send calls a message or a payment safe', () => {
+  const replies: ReplyTemplate[] = ['confirmed', 'denied', 'unverified', 'scam'];
   const wording = JSON.stringify([
     templates,
     locales.flatMap((locale) =>
-      [claim, nothing].flatMap((facts) => [
-        renderVerdict('confirmed', locale, 'Sunita', { ...rohan, ...facts }),
-        renderVerdict('denied', locale, 'Sunita', { ...rohan, ...facts }),
+      replies.flatMap((reply) => [
+        renderReply(reply, locale, { ...rohan, ...claim }),
+        renderReply(reply, locale, { by: 'Priya', claimed: 'Rohan', ...nothing }),
       ]),
     ),
     locales.flatMap((locale) => [
-      renderUnverified(locale, 'Sunita', 'Rohan'),
-      renderUnverified(locale, 'Sunita', null),
+      renderReply('unverified', locale, { ...nothing, by: null, claimed: null }),
       renderReview(locale, 'Aditi', { parent: 'Sunita', url: 'https://asktwice.example/family' }),
-      renderScam(locale, 'Sunita', 'Aditi'),
       ...(['guardian', 'parent', 'contact'] as const).flatMap((role) => [
         renderInvite(locale, 'Rohan', {
           role,

@@ -43,16 +43,11 @@ export type TemplateName = keyof typeof templates;
 
 type Email = { subject: string; text: string };
 
-const letter: Record<Locale, (name: string, text: string) => string> = {
+/** How an email starts and ends. Replies to a parent come without it, because our pages show them too. */
+export const letter: Record<Locale, (name: string, text: string) => string> = {
   en: (name, text) => `Hello ${name},\n\n${text}\n\nAsk Twice`,
   hi: (name, text) => `नमस्ते ${name} जी,\n\n${text}\n\nAsk Twice`,
 };
-
-/** A reply to a parent that says the same thing every time. */
-export function render(template: TemplateName, locale: Locale, parentName: string): Email {
-  const { subject, text } = templates[template][locale];
-  return { subject, text: letter[locale](parentName, text) };
-}
 
 export type Claim = { amountPaise: number | null; destination: string | null };
 
@@ -105,49 +100,56 @@ const verdicts = {
   },
 } satisfies Record<string, Record<Locale, (verdict: Verdict) => Email>>;
 
-/** Tells a parent what their relative answered. */
-export function renderVerdict(
-  answer: keyof typeof verdicts,
-  locale: Locale,
-  parentName: string,
-  verdict: Verdict,
-): Email {
-  const { subject, text } = verdicts[answer][locale](verdict);
-  return { subject, text: letter[locale](parentName, text) };
-}
+const unverified = {
+  en: (claimed) => ({
+    subject: 'Don’t pay. We couldn’t confirm this',
+    text: `We couldn’t confirm this message with ${claimed ?? 'your family'}. Don’t send money until you have spoken to ${claimed ?? 'them'} on the number you’ve always used. If your family has a code word, ask the caller for it.`,
+  }),
+  hi: (claimed) => ({
+    subject: 'पैसे मत भेजिए। पुष्टि नहीं हो पाई',
+    text: `हम ${claimed ?? 'आपके परिवार'} से इस संदेश की पुष्टि नहीं कर पाए। जब तक आप ${claimed ?? 'परिवार'} से उनके पुराने नंबर पर बात न कर लें, तब तक पैसे न भेजें। अगर आपके परिवार का कोई कोड वर्ड है, तो फ़ोन करने वाले से वह पूछें।`,
+  }),
+} satisfies Record<Locale, (claimed: string | null) => Email>;
 
-/** Tells a parent that nobody could say. `claimed` is null when we never knew whom to ask. */
-export function renderUnverified(
-  locale: Locale,
-  parentName: string,
-  claimed: string | null,
-): Email {
-  const { subject, text } = {
-    en: {
-      subject: 'Don’t pay. We couldn’t confirm this',
-      text: `We couldn’t confirm this message with ${claimed ?? 'your family'}. Don’t send money until you have spoken to ${claimed ?? 'them'} on the number you’ve always used. If your family has a code word, ask the caller for it.`,
-    },
-    hi: {
-      subject: 'पैसे मत भेजिए। पुष्टि नहीं हो पाई',
-      text: `हम ${claimed ?? 'आपके परिवार'} से इस संदेश की पुष्टि नहीं कर पाए। जब तक आप ${claimed ?? 'परिवार'} से उनके पुराने नंबर पर बात न कर लें, तब तक पैसे न भेजें। अगर आपके परिवार का कोई कोड वर्ड है, तो फ़ोन करने वाले से वह पूछें।`,
-    },
-  }[locale];
-  return { subject, text: letter[locale](parentName, text) };
-}
+const scam = {
+  en: (guardian) => ({
+    subject: 'Don’t pay. This is a scam',
+    text: `${guardian} looked at the message you forwarded and says it’s a scam. Don’t send money and don’t reply to that number.`,
+  }),
+  hi: (guardian) => ({
+    subject: 'पैसे मत भेजिए। यह धोखाधड़ी है',
+    text: `${guardian} ने आपका भेजा हुआ संदेश देखा और बताया कि यह धोखाधड़ी है। पैसे न भेजें और उस नंबर को जवाब न दें।`,
+  }),
+} satisfies Record<Locale, (guardian: string) => Email>;
 
-/** Tells a parent that a guardian has seen the message and recognised a scam. */
-export function renderScam(locale: Locale, parentName: string, guardian: string): Email {
-  const { subject, text } = {
-    en: {
-      subject: 'Don’t pay. This is a scam',
-      text: `${guardian} looked at the message you forwarded and says it’s a scam. Don’t send money and don’t reply to that number.`,
-    },
-    hi: {
-      subject: 'पैसे मत भेजिए। यह धोखाधड़ी है',
-      text: `${guardian} ने आपका भेजा हुआ संदेश देखा और बताया कि यह धोखाधड़ी है। पैसे न भेजें और उस नंबर को जवाब न दें।`,
-    },
-  }[locale];
-  return { subject, text: letter[locale](parentName, text) };
+export type ReplyTemplate = TemplateName | keyof typeof verdicts | 'unverified' | 'scam';
+
+type Outcome = Claim & {
+  /** Who the message says it's from. Null when we never knew whom to ask. */
+  claimed: string | null;
+  /** The relative who answered, or the guardian who called it a scam. */
+  by: string | null;
+};
+
+/** What a parent is told about a message they sent us. */
+export function renderReply(
+  template: ReplyTemplate,
+  locale: Locale,
+  { claimed, by, ...claim }: Outcome,
+): Email {
+  switch (template) {
+    case 'confirmed':
+    case 'denied':
+      if (!by || !claimed) throw new Error(`nobody answered, so there is no "${template}" reply`);
+      return verdicts[template][locale]({ relative: by, claimed, ...claim });
+    case 'unverified':
+      return unverified[locale](claimed);
+    case 'scam':
+      if (!by) throw new Error('a "scam" reply has to name a guardian');
+      return scam[locale](by);
+    default:
+      return templates[template][locale];
+  }
 }
 
 /** Asks a guardian to step in when there is no relative we can safely ask. */
@@ -327,12 +329,4 @@ export function renderChange(locale: Locale, name: string, { what, by, member }:
   return { subject, text: letter[locale](name, text) };
 }
 
-export type OutboundTemplate =
-  | TemplateName
-  | keyof typeof verdicts
-  | Change['what']
-  | 'check'
-  | 'unverified'
-  | 'review'
-  | 'scam'
-  | 'invite';
+export type OutboundTemplate = ReplyTemplate | Change['what'] | 'check' | 'review' | 'invite';
