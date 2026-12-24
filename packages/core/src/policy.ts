@@ -107,11 +107,12 @@ function sharesFirstName(claimed: string, contact: string): boolean {
 const moneyWords = [
   'money|cash\\w*|pay|paying|payments?|deposit|transfer|refund|fees?|loan|borrow|lend|rupees?|rupaye|pais[ae]',
   'e-?wallet|wallet|upi|paytm|gpay|phonepe|usdt|crypto|bitcoin|gift ?cards?|vouchers?',
-  'bank details|account (?:no|number|name|details)|a/c|ifsc|otp|pin|cvv|password',
+  'bills?|premium|recharge|emi|invoice|dollars?|dirhams?|usd|aed|gbp|eur|sar|cad|aud',
+  'bank details|account (?:no|number|name|details)|a/c|ifsc|otp|pin|cvv|password|code',
 ];
 const requestPatterns = [
   new RegExp(`\\b(?:${moneyWords.join('|')})\\b`, 'i'),
-  /पैस|रुप|उधार|खाता|बैंक|ओटीपी|पासवर्ड/,
+  /पैस|रुप|उधार|भुगतान|पेमेंट|रिचार्ज|डॉलर|खाता|बैंक|ओटीपी|पासवर्ड|कोड/,
   // A UPI ID is an email address without the dot: rohan.k@bank.
   /[\w.-]+@[a-z]{2,}\b(?![.-]\w)/i,
   /https?:\/\/|\bwww\.|\b(?:bit\.ly|wa\.me|t\.me)\//i,
