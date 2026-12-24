@@ -23,7 +23,7 @@ services:
     command: >-
       --model /models/Qwen3.5-4B-Q4_K_M.gguf
       --model-url https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF/resolve/8d43d974efc48399cb58957ad49c8b26bf5a109c/Qwen3.5-4B-Q4_K_M.gguf
-      --lora /adapter/ask-twice-qwen-1.gguf --alias ask-twice-qwen-1
+      --lora /adapter/ask-twice-qwen-2.gguf --alias ask-twice-qwen-2
       --chat-template-kwargs '{"enable_thinking":false}'
       --ctx-size 4096 --parallel 1 --host 0.0.0.0 --no-ui
     ports:
