@@ -52,6 +52,7 @@ export function score(rows: Scored[]) {
   return {
     decisions: share((row) => made(row) === right(row)),
     calledHarmless: share((row) => made(row) === 'none_needed', asked),
+    checkedAnyway: share((row) => made(row) !== 'none_needed', harmless),
     rightRelative: share((row) => made(row) === right(row), forRelative),
     wrongRelative: share((row) => asks(made(row)) && made(row) !== right(row), forRelative),
     fields: (relationship + requestType + amount + destination) / 4,

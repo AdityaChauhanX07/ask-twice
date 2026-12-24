@@ -42,6 +42,11 @@ test('counts a missed request and an unneeded check against the right messages',
   });
 });
 
+test('counts a needless check even when the rules cause it, not the model', () => {
+  const otp = { text: '885421 is your OTP', label: harmless, answer: harmless, seconds: 1 };
+  expect(score([otp])).toMatchObject({ decisions: 1, checkedAnyway: 1, unneededChecks: 0 });
+});
+
 test('a broken reply is wrong everywhere', () => {
   const scores = score([{ text, label: asked, answer: null, seconds: 2 }]);
   expect(scores).toMatchObject({ fields: 0, name: 0, route: 0, validJson: 0, p95Seconds: 2 });
