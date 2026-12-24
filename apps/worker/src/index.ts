@@ -9,6 +9,7 @@ import { ingest } from './ingest.ts';
 import { agentboxdMail } from './mail.ts';
 import { llamaServer } from './model.ts';
 import { readImage } from './ocr.ts';
+import { purge } from './purge.ts';
 import { reconcile } from './reconcile.ts';
 import { route } from './route.ts';
 import { send } from './send.ts';
@@ -56,7 +57,9 @@ await work('send', send);
 await work('escalate', escalate);
 await work('timeout', timeout);
 await work('reconcile', reconcile);
+await work('purge', purge);
 await boss.schedule('reconcile', '* * * * *');
+await boss.schedule('purge', '17 * * * *');
 log.info('worker started');
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {

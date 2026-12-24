@@ -31,6 +31,7 @@ import type { Deps } from './deps.ts';
 import { extract } from './extract.ts';
 import { ingest } from './ingest.ts';
 import type { InboundMessage } from './mail.ts';
+import { purge } from './purge.ts';
 import { reconcile } from './reconcile.ts';
 import { route } from './route.ts';
 import { send } from './send.ts';
@@ -774,5 +775,77 @@ describe('acting on a message', () => {
 
       expect(await templates()).toEqual(['pause', 'nothing_asked']);
     });
+  });
+});
+
+describe('demo families', () => {
+  async function demo(createdAt = new Date()) {
+    const [{ id: familyId }] = (await database.db
+      .insert(families)
+      .values({
+        name: 'Sunita',
+        agentboxdInboxId: 'demo',
+        inboxAddress: 'demo@homingbox.net',
+        isSandbox: true,
+        createdAt,
+      })
+      .returning()) as [typeof family];
+    const [sunita, visitor] = await database.db
+      .insert(members)
+      .values([
+        { familyId, role: 'parent', name: 'Sunita', email: 'sunita@example.com', status: 'active' },
+        { familyId, role: 'guardian', name: 'Rohan', email: 'me@example.com', status: 'active' },
+      ])
+      .returning();
+    const messageId = randomUUID();
+    const caseId = await database.db.transaction(async (tx) => {
+      await tx.insert(messages).values({
+        id: messageId,
+        familyId,
+        senderId: sunita!.id,
+        fromEmail: sunita!.email,
+        rawTextEnc: seal(scam, messageId, dataKey),
+        receivedAt: createdAt,
+      });
+      return openCase(boss, tx, { messageId, parent: sunita!, files: [] });
+    });
+    return { familyId, caseId, sunita: sunita!, visitor: visitor! };
+  }
+
+  test('only the visitor gets an email, because their mother is made up', async () => {
+    const { caseId, sunita, visitor } = await demo();
+    await database.db.transaction(async (tx) => {
+      await queueEmail(boss, tx, { caseId, template: 'nothing_asked', to: sunita });
+      await queueEmail(boss, tx, { caseId, template: 'review', to: visitor });
+    });
+    for (const { data } of await boss.fetch<{ outboundId: string }>('send', { batchSize: 5 })) {
+      await send(deps, data);
+    }
+
+    expect(sendNew).toHaveBeenCalledOnce();
+    expect(sendNew.mock.calls[0]![0]).toMatchObject({ inboxId: 'demo', to: 'me@example.com' });
+    expect(await database.db.select().from(outboundMessages)).toMatchObject([
+      { status: 'sent' },
+      { status: 'sent' },
+    ]);
+  });
+
+  test('they can share an inbox, and mail sent to it is ignored', async () => {
+    await demo();
+    await demo();
+    const { id } = deliver({ inbox_id: 'demo', from: 'sunita@example.com' });
+    await reconcile(deps);
+    expect(await boss.fetch('ingest')).toHaveLength(0);
+    await ingest(deps, { messageId: id });
+    expect(await database.db.select().from(cases)).toHaveLength(2);
+  });
+
+  test('they are deleted after a day, with everything in them', async () => {
+    await demo(new Date(Date.now() - 25 * 60 * 60_000));
+    const { familyId } = await demo();
+    await purge(deps);
+    const left = await database.db.select({ id: families.id }).from(families);
+    expect(left.map(({ id }) => id).sort()).toEqual([family.id, familyId].sort());
+    expect(await database.db.select().from(messages)).toHaveLength(1);
   });
 });

@@ -10,7 +10,7 @@ import {
   queueEmail,
   seal,
 } from '@ask-twice/db';
-import { and, eq, ne } from 'drizzle-orm';
+import { and, eq, ne, not } from 'drizzle-orm';
 import type { Deps } from './deps.ts';
 
 /** Stores a new message and, if a parent sent it, opens a case and queues the pause reply. */
@@ -20,7 +20,7 @@ export async function ingest(deps: Deps, { messageId }: Jobs['ingest']) {
   const [family] = await db
     .select()
     .from(families)
-    .where(eq(families.agentboxdInboxId, mailed.inbox_id));
+    .where(and(eq(families.agentboxdInboxId, mailed.inbox_id), not(families.isSandbox)));
   if (!family) {
     log.warn({ messageId, inboxId: mailed.inbox_id }, 'mail for an inbox no family owns');
     return;
