@@ -131,7 +131,7 @@ function Answered({
     <Page title={title}>
       <p>{next}</p>
       {inDemo && (
-        <Link href="/demo" className="mt-6 inline-block font-semibold underline">
+        <Link href="/demo/live" className="mt-6 inline-block font-semibold underline">
           See what {parent} is told
         </Link>
       )}

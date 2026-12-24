@@ -3,7 +3,7 @@ import { type NextRequest, NextResponse } from 'next/server';
 
 export const config = {
   runtime: 'nodejs',
-  matcher: '/((?!_next/static|demo/).*)',
+  matcher: '/((?!_next/static|pictures/).*)',
 };
 
 // Counted in memory, because there is one web server. Many phones in India share an address with

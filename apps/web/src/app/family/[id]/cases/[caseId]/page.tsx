@@ -35,7 +35,7 @@ export default async function CasePage({ params }: Props) {
       title={summaryOf(found)}
       back={
         guardian.family.isSandbox
-          ? { href: '/demo', label: 'Back to the demo' }
+          ? { href: '/demo/live', label: 'Back to the demo' }
           : { href: `/family/${id}`, label: `${guardian.family.name}’s Ask Twice` }
       }
     >
@@ -47,7 +47,7 @@ export default async function CasePage({ params }: Props) {
         isUnsettled(found.case) && (
           <form action={decide.bind(null, id, caseId)} className="mt-4">
             <input type="hidden" name="decision" value="scam" />
-            <Submit look="quiet">I know it’s a scam. Tell {found.parent.name} not to pay</Submit>
+            <Submit look="link">I know it’s a scam. Tell {found.parent.name} not to pay</Submit>
           </form>
         )
       )}
@@ -104,13 +104,13 @@ async function Review({
             </select>
           </label>
           <div className="mt-2">
-            <Submit look="quiet">Ask them</Submit>
+            <Submit look="link">Ask them</Submit>
           </div>
         </form>
       )}
       <form action={act} className="mt-6">
         <input type="hidden" name="decision" value="close" />
-        <Submit look="quiet">We’ve sorted it out on the phone. Close this</Submit>
+        <Submit look="link">We’ve sorted it out on the phone. Close this</Submit>
       </form>
     </section>
   );

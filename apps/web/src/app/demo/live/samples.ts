@@ -43,6 +43,6 @@ export const samples = [
   text: string;
   /** In English, for visitors who can't read it. */
   meaning?: string;
-  /** Sent as this screenshot from public/demo instead of as text. */
+  /** Sent as this screenshot from public/pictures instead of as text. */
   picture?: string;
 }[];
