@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { requireSignIn } from '@/server/sign-in';
 import { Submit } from '../../submit';
 import { Field, Language, Page, Problem, Relationship, UsePasskey } from '../../ui';
@@ -25,10 +26,6 @@ export default async function NewFamilyPage({ searchParams }: Props) {
         They get their own address to forward messages to. When a message says it’s from you, we ask
         you.
       </p>
-      <p className="mt-3 text-base text-muted">
-        We delete each message and its pictures after 7 days. We keep who it said it was from, what
-        it asked for and what your family answered.
-      </p>
       {problems[problem] && <Problem>{problems[problem]}</Problem>}
 
       <form action={create} className="mt-8 grid gap-10">
@@ -46,6 +43,13 @@ export default async function NewFamilyPage({ searchParams }: Props) {
           <p className="text-base text-muted">We’ll write to you at {signIn.email}.</p>
         </fieldset>
         <div>
+          <p className="mb-4 text-base text-muted">
+            We delete each message after 7 days. By setting this up you agree to{' '}
+            <Link href="/privacy" target="_blank" className="underline">
+              what we keep and who sees it
+            </Link>
+            .
+          </p>
           <Submit>Set up</Submit>
         </div>
       </form>

@@ -40,6 +40,10 @@ const parentText = {
     title: 'Your Ask Twice address',
     save: 'When a message asks for money or a code, forward it here before you do anything:',
     ask: 'Did this email reach your inbox, or was it in spam? If it was in spam, open it there and choose “Not spam”. Then press the button.',
+    consent:
+      'The guardians in your family can see the messages you send us. We delete them after 7 days. By pressing the button you agree to this.',
+    more: 'What we keep',
+    privacy: '/privacy',
     button: 'I got the email',
     done: 'Thank you. Now we know our emails reach you.',
     upload: 'Or send us a screenshot from this phone',
@@ -48,6 +52,10 @@ const parentText = {
     title: 'आपका Ask Twice पता',
     save: 'जब किसी संदेश में पैसे या कोड मांगा जाए, तो कुछ भी करने से पहले उसे यहां भेजें:',
     ask: 'यह ईमेल आपको इनबॉक्स में मिला या स्पैम में? अगर स्पैम में मिला, तो उसे वहां खोलकर “स्पैम नहीं है” चुनें। फिर नीचे का बटन दबाएं।',
+    consent:
+      'आपके परिवार के गार्जियन वे संदेश देख सकते हैं, जो आप हमें भेजते हैं। 7 दिन बाद हम उन्हें मिटा देते हैं। बटन दबाकर आप इससे सहमत होते हैं।',
+    more: 'हम क्या-क्या रखते हैं',
+    privacy: '/privacy#hi',
     button: 'मुझे ईमेल मिल गया',
     done: 'धन्यवाद। अब हमें पता है कि हमारे ईमेल आप तक पहुंचते हैं।',
     upload: 'या इसी फ़ोन से स्क्रीनशॉट भेजिए',
@@ -72,6 +80,12 @@ function Parent({ token, invite, member, family }: Invited & { token: string }) 
           ) : (
             <form action={confirm.bind(null, token)}>
               <p className="mb-4">{text.ask}</p>
+              <p className="mb-4">
+                {text.consent}{' '}
+                <Link href={text.privacy} target="_blank" className="underline">
+                  {text.more}
+                </Link>
+              </p>
               <Submit>{text.button}</Submit>
             </form>
           )}
@@ -124,6 +138,13 @@ async function Relative({ token, invite, member, family }: Invited & { token: st
         ask for a new invite.
       </p>
       <form action={accept.bind(null, token)} className="mt-8">
+        <p className="mb-4 text-base text-muted">
+          By joining you agree to{' '}
+          <Link href="/privacy" target="_blank" className="underline">
+            what we keep and who sees it
+          </Link>
+          .
+        </p>
         <Submit>Join</Submit>
       </form>
     </Page>
