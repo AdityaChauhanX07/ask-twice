@@ -1,30 +1,44 @@
-import { contactRelationships } from '@ask-twice/core';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { loginUrl } from '@/server/sign-in';
+import { button } from './button';
+import { Footer, Header, SiteMenu } from './frame';
+import { relationshipNames } from './relationships';
 
 type Back = { href: string; label: string };
 
-export function Page({
-  title,
-  back,
-  children,
-}: {
+type PageProps = {
   title: string;
+  /** Under the title, before anything there is to do. */
+  intro?: ReactNode;
   back?: Back;
+  /** Other links than the ones for visitors. Null on pages for parents. */
+  menu?: ReactNode;
   children: ReactNode;
-}) {
+};
+
+/** The title on the left, everything else on the right. On a phone one is under the other. */
+export function Page({ title, intro, back, menu = <SiteMenu />, children }: PageProps) {
   return (
-    <main className="mx-auto max-w-xl px-5 py-10">
-      <p className="font-extrabold print:hidden">Ask Twice</p>
-      {back && (
-        <Link href={back.href} className="mt-6 block text-base text-muted underline">
-          {back.label}
-        </Link>
-      )}
-      <h1 className="mt-8 mb-4 font-extrabold text-3xl leading-tight">{title}</h1>
-      {children}
-    </main>
+    <div className="flex min-h-svh flex-col">
+      <Header>{menu}</Header>
+      <main className="mx-4 grid gap-x-14 gap-y-7 pt-3 pb-16 md:mx-14 md:pt-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+        <div className="max-w-lg">
+          {back && (
+            <Link
+              href={back.href}
+              className="mb-3 inline-block text-base underline underline-offset-5"
+            >
+              {back.label}
+            </Link>
+          )}
+          <h1 className="title">{title}</h1>
+          {intro && <div className="mt-4 text-muted text-xl">{intro}</div>}
+        </div>
+        <div className="max-w-2xl lg:pt-1.5">{children}</div>
+      </main>
+      <Footer />
+    </div>
   );
 }
 
@@ -36,7 +50,7 @@ export function UsePasskey({ returnTo }: { returnTo: string }) {
         because anyone who can read your email could use it. If you don’t have a passkey yet, you’ll
         be offered one after the code.
       </p>
-      <a href={loginUrl(returnTo)} className="mt-6 inline-block font-semibold underline">
+      <a href={loginUrl(returnTo)} className={`${button.main} mt-6`}>
         Sign in again with your passkey
       </a>
     </Page>
@@ -46,14 +60,15 @@ export function UsePasskey({ returnTo }: { returnTo: string }) {
 export function SignOut({ label = 'Sign out' }: { label?: string }) {
   return (
     <form method="post" action="/auth/logout" className="mt-6">
-      <button type="submit" className="cursor-pointer font-semibold underline">
+      <button type="submit" className={button.link}>
         {label}
       </button>
     </form>
   );
 }
 
-export const control = 'mt-1 w-full rounded-lg border border-muted bg-white px-3 py-2 font-normal';
+export const control =
+  'mt-1.5 min-h-12 w-full rounded-lg border-2 border-ink bg-paper px-3.5 py-2.5 font-normal';
 
 export function Field({
   label,
@@ -86,7 +101,7 @@ export function Language({ name, preferred }: { name: string; preferred: 'en' | 
   return (
     <label className="block font-semibold">
       Language for our emails
-      <select name={name} defaultValue={preferred} className={control}>
+      <select name={name} defaultValue={preferred} className={`${control} dropdown`}>
         <option value="hi">हिन्दी</option>
         <option value="en">English</option>
       </select>
@@ -94,27 +109,17 @@ export function Language({ name, preferred }: { name: string; preferred: 'en' | 
   );
 }
 
-export const relationshipNames: Record<(typeof contactRelationships)[number], string> = {
-  son: 'Son',
-  daughter: 'Daughter',
-  grandchild: 'Grandchild',
-  sibling: 'Brother or sister',
-  spouse: 'Husband or wife',
-  other_relative: 'Another relative',
-  friend: 'Friend',
-};
-
 export function Relationship({ label, name }: { label: string; name: string }) {
   return (
     <label className="block font-semibold">
       {label}
-      <select name={name} required defaultValue="" className={control}>
+      <select name={name} required defaultValue="" className={`${control} dropdown`}>
         <option value="" disabled>
           Choose one
         </option>
-        {contactRelationships.map((relationship) => (
+        {Object.entries(relationshipNames).map(([relationship, title]) => (
           <option key={relationship} value={relationship}>
-            {relationshipNames[relationship]}
+            {title}
           </option>
         ))}
       </select>
@@ -124,7 +129,7 @@ export function Relationship({ label, name }: { label: string; name: string }) {
 
 export function Problem({ children }: { children: ReactNode }) {
   return (
-    <p role="alert" className="my-4 rounded-lg bg-hold px-4 py-3">
+    <p role="alert" className="mb-6 rounded-lg bg-hold px-5 py-4">
       {children}
     </p>
   );

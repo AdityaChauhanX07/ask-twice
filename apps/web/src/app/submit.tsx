@@ -2,11 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { useFormStatus } from 'react-dom';
-
-const looks = {
-  main: 'rounded-lg bg-ink px-5 py-3 text-white',
-  quiet: 'text-base text-muted underline',
-};
+import { button } from './button';
 
 /** Can't be pressed twice, which would set up two families or send two emails. */
 export function Submit({
@@ -15,7 +11,7 @@ export function Submit({
   busy,
   children,
 }: {
-  look?: keyof typeof looks;
+  look?: keyof typeof button;
   /** For screen readers, when several buttons on a page say the same thing. */
   label?: string;
   /** Shown while it is being sent, when that can take a while. */
@@ -24,12 +20,7 @@ export function Submit({
 }) {
   const { pending } = useFormStatus();
   return (
-    <button
-      type="submit"
-      disabled={pending}
-      aria-label={label}
-      className={`cursor-pointer font-semibold disabled:opacity-50 ${looks[look]}`}
-    >
+    <button type="submit" disabled={pending} aria-label={label} className={button[look]}>
       {pending && busy ? busy : children}
     </button>
   );

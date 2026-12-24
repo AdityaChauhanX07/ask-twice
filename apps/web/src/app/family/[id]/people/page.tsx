@@ -4,16 +4,9 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { currentMembers, findGuardian, isFresh, type Member } from '@/server/families';
 import { loginUrl, requireSignIn } from '@/server/sign-in';
+import { relationshipNames } from '../../../relationships';
 import { Submit } from '../../../submit';
-import {
-  Field,
-  Language,
-  Page,
-  Problem,
-  Relationship,
-  relationshipNames,
-  UsePasskey,
-} from '../../../ui';
+import { Field, Language, Page, Problem, Relationship, UsePasskey } from '../../../ui';
 import { add, deleteEverything, remove, resend } from './actions';
 
 export const metadata: Metadata = { title: 'People · Ask Twice' };
@@ -154,12 +147,12 @@ export default async function PeoplePage({ params, searchParams }: Props) {
                   {canChange && (
                     <div className="mt-1 flex gap-5">
                       <form action={resend.bind(null, id, member.id)}>
-                        <Submit look="quiet" label={`Send ${member.name} a new link`}>
+                        <Submit look="link" label={`Send ${member.name} a new link`}>
                           Send a new link
                         </Submit>
                       </form>
                       <form action={remove.bind(null, id, member.id)}>
-                        <Submit look="quiet" label={`Remove ${member.name}`}>
+                        <Submit look="link" label={`Remove ${member.name}`}>
                           Remove
                         </Submit>
                       </form>
