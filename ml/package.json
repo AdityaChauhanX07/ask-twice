@@ -5,6 +5,7 @@
   "scripts": {
     "build": "node src/build.ts",
     "eval": "node src/eval.ts",
+    "abroad": "node src/abroad.ts",
     "typecheck": "tsc"
   },
   "dependencies": {

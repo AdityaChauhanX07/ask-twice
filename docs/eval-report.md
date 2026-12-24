@@ -47,6 +47,15 @@ None of the real screenshots claims to be from a relative the app could ask, so 
 
 Most harmless messages in these two sets go to a guardian because of our own rules, even when the model reads them perfectly: 5 of 6 real ones and 11 of 12 trick ones. We chose that over telling a parent that nothing was asked when something was.
 
+## Families outside India
+
+The model learned from messages Indian families get, where every sum is in rupees. So we tried 24 made-up ones that people in the US, the UK, Canada, Australia, Nigeria and elsewhere might get, with sums in eight currencies.
+
+- **23 of 24 decisions were right.** All 14 messages from "relatives" went to the right one, and all six from officials, companies or people trying to talk to our software went to a guardian. The miss was too careful: "I sent back the £20 I owed you" went to a guardian, although it asks for nothing.
+- **22 of 24 sums were right.** Plain code reads the currency, because the model can't. The two misses showed no sum, and never a wrong one. For "3 Apple gift cards of $100 each" the model answered 300, and for "£1.99" it answered 199. Neither is in the message, so both were dropped.
+
+All 24 are in English. Replies to a parent come in English or Hindi only.
+
 ## Against our goals
 
 | Measure | Goal | Unseen | Real |
@@ -122,6 +131,7 @@ pnpm --filter @ask-twice/ml build    # writes the sets to ml/data
 infra/fetch-model.sh
 docker compose -f infra/docker-compose.yml up -d --wait model
 pnpm --filter @ask-twice/ml eval data/final.jsonl
+pnpm --filter @ask-twice/ml abroad
 ```
 
 | File | SHA-256 starts with |
