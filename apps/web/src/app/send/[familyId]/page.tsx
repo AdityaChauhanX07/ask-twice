@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { findParent, latestMessages, maxPictures } from '@/server/parents';
 import { requireAddress } from '@/server/sign-in';
 import { Submit } from '../../submit';
-import { control, Page, Problem, SignOut, Time } from '../../ui';
+import { Clock, control, Day, Page, Problem, SignOut } from '../../ui';
 import { Pictures } from '../pictures';
 import { pageText } from '../text';
 import { upload } from './actions';
@@ -28,10 +28,9 @@ export default async function SendPage({ params, searchParams }: Props) {
   const sent = await latestMessages(parent);
   return (
     <div lang={parent.locale}>
-      <Page title={text.title}>
+      <Page title={text.title} intro={text.intro} menu={null}>
         {problems[problem] && <Problem>{problems[problem]}</Problem>}
-        <p>{text.intro}</p>
-        <form action={upload.bind(null, familyId)} className="mt-6 grid gap-5">
+        <form action={upload.bind(null, familyId)} className="grid gap-5">
           <Pictures
             choose={text.choose}
             chosen={text.chosen}
@@ -42,21 +41,30 @@ export default async function SendPage({ params, searchParams }: Props) {
             {text.paste}
             <textarea name="text" rows={3} maxLength={5000} className={control} />
           </label>
-          <Submit busy={text.sending}>{text.send}</Submit>
-          <p className="text-base text-muted">{text.deletion}</p>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+            <Submit busy={text.sending}>{text.send}</Submit>
+            <p className="text-base text-muted">{text.deletion}</p>
+          </div>
         </form>
 
         {sent.length > 0 && (
           <section className="mt-12">
-            <h2 className="font-extrabold text-xl">{text.sent}</h2>
-            <ul className="mt-3 divide-y divide-line border-line border-y">
+            <h2 className="subtitle mb-3.5">{text.sent}</h2>
+            <ul className="border-ink border-t-2">
               {sent.map(({ id, sentAt, reply, spokenTo }) => (
-                <li key={id}>
-                  <Link href={`/send/${familyId}/${id}`} className="block py-3 hover:underline">
-                    <span className="block font-semibold">
+                <li key={id} className="border-line border-b">
+                  <Link
+                    href={`/send/${familyId}/${id}`}
+                    prefetch={false}
+                    className="flex flex-wrap items-baseline justify-between gap-x-6 py-3.5 hover:underline"
+                  >
+                    <span className="font-semibold">
                       {spokenTo ? text.spokenTo(spokenTo).subject : reply.subject}
                     </span>
-                    <Time at={sentAt} />
+                    <span className="text-base text-muted">
+                      <Day at={sentAt} locale={parent.locale} short />{' '}
+                      <Clock at={sentAt} locale={parent.locale} />
+                    </span>
                   </Link>
                 </li>
               ))}

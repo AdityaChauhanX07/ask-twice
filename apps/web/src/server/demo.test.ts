@@ -99,6 +99,7 @@ test('a visitor sends a scam as Sunita, answers as Rohan and sees what she is to
   expect((await latestRun(priya))?.email).toEqual({
     subject: 'Did you send this to Sunita?',
     url: `/check/${token}`,
+    sentAt: expect.any(Date),
     answered: false,
     mailed: false,
     pageOnly: false,

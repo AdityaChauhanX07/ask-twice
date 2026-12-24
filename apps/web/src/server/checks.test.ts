@@ -228,6 +228,6 @@ test('the relative sees the message as it was forwarded', async () => {
     text: 'Urgent 20000 bhejo',
     screenshots: [0, 1],
     otherFiles: 1,
-    deleted: false,
+    deletedAt: null,
   });
 });

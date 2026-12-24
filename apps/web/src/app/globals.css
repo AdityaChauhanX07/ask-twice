@@ -13,6 +13,7 @@
   --color-line: #b7b4aa;
   --color-hold: #f6ab00;
   --color-stop: #bf2210;
+  --color-cord: #e63420;
   --color-lcd: #b3c096;
 
   /* Room for the board between two phones. */
@@ -32,7 +33,6 @@
 @utility dropdown {
   appearance: none;
   background: url("/pictures/down.svg") no-repeat right 0.9rem center;
-  padding-right: 2.2rem;
 }
 
 @utility title {

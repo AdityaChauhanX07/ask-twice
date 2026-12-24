@@ -111,15 +111,15 @@ export function statusOf({ case: { state, route }, parent, closer }: Row): strin
   }
 }
 
-export function summaryOf({ case: { requestType, amountPaise }, claimed }: Row): string {
+/** Who the message says it is from, as far as it is one of the family, and what it asks for. */
+export function claimOf({ case: { requestType, amountPaise }, claimed }: Row) {
   const wants = {
     money: amountPaise === null ? 'asks for money' : `asks for ${rupees(amountPaise)}`,
     otp_or_code: 'asks for a code',
     gift_card: 'asks for gift cards',
-    click_link: 'wants them to open a link',
+    click_link: 'wants a link opened',
     none: null,
   }[requestType ?? 'none'];
-  const who = claimed ? `Someone who says they’re ${claimed.name}` : 'A message that';
-  if (!wants) return 'A forwarded message';
-  return `${who} ${wants}`;
+  if (!wants) return { who: 'A message', wants: '' };
+  return { who: claimed ? `“${claimed.name}”` : 'Someone', wants };
 }

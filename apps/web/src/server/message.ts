@@ -23,7 +23,7 @@ export async function originalMessage({ id, rawTextEnc, contentDeletedAt }: Mess
     text: text?.trim() ?? '',
     screenshots: screenshots.map(({ position }) => position),
     otherFiles: files.length - screenshots.length,
-    deleted: contentDeletedAt !== null,
+    deletedAt: contentDeletedAt,
   };
 }
 

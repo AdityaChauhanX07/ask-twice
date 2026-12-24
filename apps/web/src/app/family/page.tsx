@@ -17,13 +17,13 @@ export default async function FamiliesPage() {
   if (families.length === 1) redirect(`/family/${only.id}`);
   return (
     <Page title="Your families">
-      <ul className="divide-y divide-line">
+      <ul className="border-ink border-t-2">
         {families.map(({ id, name, address }) => (
-          <li key={id} className="py-3">
-            <Link href={`/family/${id}`} className="font-semibold underline">
+          <li key={id} className="border-line border-b py-3.5">
+            <Link href={`/family/${id}`} className="font-semibold text-xl hover:underline">
               {name}
             </Link>
-            <p className="text-base text-muted">{address}</p>
+            <p className="text-base text-muted wrap-anywhere">{address}</p>
           </li>
         ))}
       </ul>

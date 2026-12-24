@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { findInvite } from '@/server/families';
 import { requireSignIn } from '@/server/sign-in';
+import { button } from '../../button';
 import { Submit } from '../../submit';
 import { Page, SignOut, UsePasskey } from '../../ui';
 import { accept, confirm } from './actions';
@@ -23,7 +24,7 @@ export default async function JoinPage({ params }: { params: Promise<{ token: st
 
   if (!invite.usedAt && invite.expiresAt < new Date()) {
     return (
-      <Page title="This link has expired">
+      <Page title="This link has expired" menu={null}>
         <p>Ask the person who set up Ask Twice for your family to send you a new one.</p>
       </Page>
     );
@@ -66,11 +67,13 @@ function Parent({ token, invite, member, family }: Invited & { token: string }) 
   const text = parentText[member.locale];
   return (
     <div lang={member.locale}>
-      <Page title={text.title}>
+      <Page title={text.title} menu={null}>
         <p>{text.save}</p>
-        <p className="mt-2 break-all font-extrabold text-xl">{family.inboxAddress}</p>
-        <p className="mt-3">
-          <Link href={`/send/${family.id}`} prefetch={false} className="font-semibold underline">
+        <p className="mt-4 rounded-2xl bg-hold px-5 py-5 font-semibold text-2xl tracking-tight wrap-anywhere">
+          {family.inboxAddress}
+        </p>
+        <p className="mt-2">
+          <Link href={`/send/${family.id}`} prefetch={false} className={button.link}>
             {text.upload}
           </Link>
         </p>
@@ -82,7 +85,7 @@ function Parent({ token, invite, member, family }: Invited & { token: string }) 
               <p className="mb-4">{text.ask}</p>
               <p className="mb-4">
                 {text.consent}{' '}
-                <Link href={text.privacy} target="_blank" className="underline">
+                <Link href={text.privacy} target="_blank" className="underline underline-offset-4">
                   {text.more}
                 </Link>
               </p>
@@ -98,14 +101,14 @@ function Parent({ token, invite, member, family }: Invited & { token: string }) 
 async function Relative({ token, invite, member, family }: Invited & { token: string }) {
   if (invite.usedAt) {
     return (
-      <Page title="You’re in">
+      <Page title="You’re on the board." menu={null}>
         <p>
           {member.role === 'contact'
             ? `If a message to ${family.name} says it’s from you, we’ll email you to ask. Answer with the passkey you just used.`
             : `You can now look after ${family.name}’s Ask Twice with the passkey you just used.`}
         </p>
         <p className="mt-4">
-          Add <span className="break-all font-semibold">{family.inboxAddress}</span> to your
+          Add <span className="font-semibold wrap-anywhere">{family.inboxAddress}</span> to your
           contacts, so our emails don’t end up in spam.
         </p>
       </Page>
@@ -116,7 +119,7 @@ async function Relative({ token, invite, member, family }: Invited & { token: st
   const signIn = await requireSignIn(path);
   if (signIn.email !== member.email) {
     return (
-      <Page title="This invite is for another address">
+      <Page title="This invite is for another address" menu={null}>
         <p>
           You’re signed in as {signIn.email}. Sign out, open the link again and sign in with the
           address the invite was sent to.
@@ -127,7 +130,7 @@ async function Relative({ token, invite, member, family }: Invited & { token: st
   }
   if (!signIn.passkeyId) return <UsePasskey returnTo={path} />;
   return (
-    <Page title={`Join ${family.name}’s Ask Twice`}>
+    <Page title={`Join ${family.name}’s board`} menu={null}>
       <p>
         {member.role === 'contact'
           ? `Scammers pretend to be family and ask for money. If ${family.name} gets a message with your name on it, we’ll ask you whether you sent it.`
@@ -140,7 +143,7 @@ async function Relative({ token, invite, member, family }: Invited & { token: st
       <form action={accept.bind(null, token)} className="mt-8">
         <p className="mb-4 text-base text-muted">
           By joining you agree to{' '}
-          <Link href="/privacy" target="_blank" className="underline">
+          <Link href="/privacy" target="_blank" className="underline underline-offset-4">
             what we keep and who sees it
           </Link>
           .

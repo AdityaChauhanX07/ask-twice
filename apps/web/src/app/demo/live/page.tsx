@@ -1,13 +1,15 @@
 import type { Metadata } from 'next';
-import type { ReactNode } from 'react';
+import Link from 'next/link';
 import { latestRun } from '@/server/demo';
 import { currentSignIn, loginUrl } from '@/server/sign-in';
+import { button } from '../../button';
 import { Forwarded } from '../../forwarded';
+import { replyLooks } from '../../looks';
 import { Refresh } from '../../refresh';
-import { replyLooks } from '../../send/looks';
 import { Submit } from '../../submit';
 import { Timeline } from '../../timeline';
-import { control, Page, Problem, SignOut, UsePasskey } from '../../ui';
+import { Clock, control, Page, Problem, SignOut, UsePasskey, WidePage } from '../../ui';
+import { Phone, PhoneTitle } from '../phone';
 import { sendOwn, sendSample } from './actions';
 import { samples } from './samples';
 
@@ -29,33 +31,39 @@ export default async function DemoPage({ searchParams }: Props) {
 
   const run = await latestRun(signIn);
   return (
-    <main className="mx-auto max-w-5xl px-5 py-10">
+    <WidePage
+      title="You’re Rohan. Sunita is your mother."
+      intro={
+        <p>
+          Sunita is made up. The rest is real: our model reads the message, we email you at{' '}
+          <span className="text-ink wrap-anywhere">{signIn.email}</span>, and only your passkey can
+          answer.
+        </p>
+      }
+    >
       {run?.waiting && <Refresh />}
-      <p className="font-extrabold">Ask Twice</p>
-      <h1 className="mt-8 font-extrabold text-3xl leading-tight">
-        You’re Rohan. Sunita is your mother.
-      </h1>
-      <p className="mt-4 max-w-2xl">
-        Sunita is made up. The rest is real: our model reads the message, we email you at{' '}
-        <span className="wrap-anywhere">{signIn.email}</span>, and only your passkey can answer.
-      </p>
-      {problems[problem] && <Problem>{problems[problem]}</Problem>}
+      {problems[problem] && (
+        <div className="mt-6">
+          <Problem>{problems[problem]}</Problem>
+        </div>
+      )}
       {run && <Run run={run} />}
 
-      <h2 className="mt-12 font-extrabold text-2xl">
+      <h2 className="subtitle mt-12 mb-3.5">
         {run ? 'Send another message as Sunita' : 'Send a message as Sunita'}
       </h2>
-      <ul className="mt-4 divide-y divide-line border-line border-y">
+      <ul className="border-ink border-t-2">
         {samples.map((sample) => (
-          <li key={sample.id} className="grid gap-x-10 gap-y-3 py-5 md:grid-cols-[1fr_auto]">
-            <div>
-              <h3 className="font-semibold">{sample.title}</h3>
-              <p lang={sample.lang} className="mt-1 max-w-2xl">
-                {sample.text}
-              </p>
-              {'meaning' in sample && (
-                <p className="mt-1 max-w-2xl text-base text-muted">{sample.meaning}</p>
-              )}
+          <li
+            key={sample.id}
+            className="grid items-center gap-x-10 gap-y-3 border-line border-b py-5 md:grid-cols-[13rem_minmax(0,1fr)_auto]"
+          >
+            <h3 className="font-semibold text-xl leading-tight tracking-tight md:self-start">
+              {sample.title}
+            </h3>
+            <div className="max-w-2xl">
+              <p lang={sample.lang}>{sample.text}</p>
+              {'meaning' in sample && <p className="mt-1 text-base text-muted">{sample.meaning}</p>}
               {'picture' in sample && (
                 <p className="mt-1 text-base text-muted">Sent as a screenshot.</p>
               )}
@@ -74,39 +82,48 @@ export default async function DemoPage({ searchParams }: Props) {
           Or write one yourself
           <textarea name="text" rows={3} maxLength={2000} className={control} />
         </label>
-        <div>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
           <Submit busy="Sending…">Send it</Submit>
+          <p className="text-base text-muted">Everything you send here is deleted after a day.</p>
         </div>
       </form>
-      <p className="mt-10 max-w-2xl text-base text-muted">
-        Everything you send here is deleted after a day.
-      </p>
       <SignOut />
-    </main>
+    </WidePage>
   );
 }
 
 function Welcome() {
   return (
-    <Page title="Try it with a made-up family">
-      <p>You play Rohan. His mother Sunita has just had a message that says it’s from him.</p>
-      <ol className="mt-6 grid list-decimal gap-3 pl-6">
-        <li>Sign in with your email and make a passkey, as her real son would.</li>
-        <li>Pick a scam and send it as Sunita. She’s told right away not to pay.</li>
-        <li>
-          You get an email asking if it was you. Answer with your passkey, and see what Sunita is
-          told.
-        </li>
+    <Page
+      title="Be Rohan, with your own passkey"
+      intro={
+        <p>
+          The real thing with a made-up family: our model reads the message, you get the email, and
+          only your passkey can answer.
+        </p>
+      }
+    >
+      <ol className="border-ink border-t-2 *:grid *:grid-cols-[2.25rem_minmax(0,1fr)] *:border-line *:border-b *:py-4">
+        {[
+          'Sign in with your email and make a passkey, as Sunita’s real son would.',
+          'Pick a scam and send it as Sunita. She’s told right away not to pay.',
+          'You get an email asking if it was you. Answer with your passkey, and see what Sunita is told.',
+        ].map((step, i) => (
+          <li key={step}>
+            <b className="font-semibold tabular-nums">{i + 1}</b>
+            {step}
+          </li>
+        ))}
       </ol>
-      <p className="mt-8">
-        <a
-          href={loginUrl('/demo/live')}
-          className="inline-block rounded-lg bg-ink px-5 py-3 font-semibold text-white"
-        >
+      <p className="mt-7 flex flex-wrap gap-2.5">
+        <a href={loginUrl('/demo/live')} className={button.main}>
           Start as Rohan
         </a>
+        <Link href="/demo" className={button.outline}>
+          Watch it without an account
+        </Link>
       </p>
-      <p className="mt-6 text-base text-muted">
+      <p className="mt-5 text-base text-muted">
         It takes about two minutes. We use your address only to sign you in and to send you Rohan’s
         emails, and we delete the family after a day.
       </p>
@@ -114,83 +131,85 @@ function Welcome() {
   );
 }
 
-function Run({ run }: { run: NonNullable<Awaited<ReturnType<typeof latestRun>>> }) {
-  const { found, message, email, spokenTo } = run;
-  const { id, familyId } = found.case;
+type RunProps = { run: NonNullable<Awaited<ReturnType<typeof latestRun>>> };
+
+function Run({ run }: RunProps) {
+  const { found, message, email, spokenTo, replies, template } = run;
+  const { id, familyId, createdAt } = found.case;
   return (
-    <div className="mt-10 grid gap-x-10 gap-y-12 md:grid-cols-2">
+    <div className="mt-8 grid justify-items-center gap-x-10 gap-y-9 md:grid-cols-2 board:grid-cols-[auto_minmax(0,1fr)_auto]">
       <section>
-        <h2 className="font-extrabold text-2xl">Sunita’s phone</h2>
-        <Forwarded parent="Sunita" message={message} path={`/family/${familyId}/cases/${id}`} />
-        <div
-          aria-live="polite"
-          className={`mt-4 rounded-lg px-5 py-5 ${replyLooks[spokenTo ? 'spoken_to' : run.template]}`}
+        <h2 className="mb-2.5 text-center font-semibold">Sunita’s phone</h2>
+        <Phone
+          owner="Sunita"
+          fits
+          time={<Clock at={createdAt} />}
+          look={replyLooks[spokenTo ? 'spoken_to' : template]}
         >
-          {spokenTo ? (
-            <p>You called her and sorted it out, so we don’t send her anything more.</p>
-          ) : (
-            <>
-              <div lang="hi">
-                <p className="font-extrabold text-2xl leading-tight">{run.replies.hi.subject}</p>
-                <p className="wrap-anywhere mt-2">{run.replies.hi.text}</p>
-              </div>
-              <p className="wrap-anywhere mt-4 text-base">{run.replies.en.text}</p>
-            </>
-          )}
+          <div aria-live="polite">
+            {spokenTo ? (
+              <PhoneTitle>You called her and sorted it out</PhoneTitle>
+            ) : (
+              <>
+                <div lang="hi">
+                  <PhoneTitle>{replies.hi.subject}</PhoneTitle>
+                  <p className="mt-3 wrap-anywhere">{replies.hi.text}</p>
+                </div>
+                <p className="mt-4 text-sm wrap-anywhere">
+                  {replies.en.subject}. {replies.en.text}
+                </p>
+              </>
+            )}
+          </div>
+        </Phone>
+      </section>
+      <section className="w-full max-w-xl max-board:order-last md:max-board:col-span-2">
+        <h2 className="subtitle mb-3">What she sent us</h2>
+        <Forwarded parent="Sunita" message={message} path={`/family/${familyId}/cases/${id}`} />
+        <h2 className="subtitle mt-9 mb-3">What happened</h2>
+        <div className="text-base">
+          <Timeline entries={run.entries} />
         </div>
       </section>
       <section>
-        <h2 className="font-extrabold text-2xl">Your phone, as Rohan</h2>
-        <Inbox email={email} settled={!run.waiting} />
-        <h3 className="mt-8 font-semibold">What happened</h3>
-        <Timeline entries={run.entries} />
+        <h2 className="mb-2.5 text-center font-semibold">Your phone, as Rohan</h2>
+        <Phone owner="Rohan" fits time={<Clock at={email?.sentAt ?? createdAt} />} look="wallpaper">
+          <Inbox email={email} settled={!run.waiting} />
+        </Phone>
       </section>
     </div>
   );
 }
 
-function Inbox({
-  email,
-  settled,
-}: {
-  email: NonNullable<Awaited<ReturnType<typeof latestRun>>>['email'];
-  settled: boolean;
-}) {
+type InboxProps = { email: RunProps['run']['email']; settled: boolean };
+
+function Inbox({ email, settled }: InboxProps) {
   if (!email) {
     return (
-      <Card>
-        {settled ? (
-          <p>Nothing. There was no need to ask you.</p>
-        ) : (
-          <p>Nothing yet. We’re reading the message, which takes about 30 seconds.</p>
-        )}
-      </Card>
+      <p className="mt-10 text-center">
+        {settled
+          ? 'Nothing. There was no need to ask you.'
+          : 'Nothing yet. We’re reading the message, which takes about 30 seconds.'}
+      </p>
     );
   }
   return (
-    <Card>
-      <p className="text-base text-muted">New email from Ask Twice</p>
-      <p className="mt-1 font-semibold">{email.subject}</p>
+    <div className="-mx-2 mt-8 max-md:mt-2 motion-safe:animate-arrive rounded-2xl bg-[#faf8f2] p-4 text-base shadow-lg">
+      <p className="text-muted text-sm">New email from Ask Twice</p>
+      <p className="mt-1 font-semibold text-lg leading-snug">{email.subject}</p>
       {settled || email.answered ? (
-        <p className="mt-2 text-base text-muted">You’ve dealt with this.</p>
+        <p className="mt-2 text-muted">You’ve dealt with this.</p>
       ) : (
         <>
-          <a
-            href={email.url}
-            className="mt-4 inline-block rounded-lg bg-ink px-5 py-3 font-semibold text-white"
-          >
+          <a href={email.url} className={`${button.main} mt-4 w-full`}>
             Open it
           </a>
-          <p className="mt-3 text-base text-muted">
+          <p className="mt-3 text-muted text-sm">
             {email.mailed && 'It’s in your real inbox too, or in the spam folder.'}
             {email.pageOnly && 'We only send the first few for real, so you won’t find this one.'}
           </p>
         </>
       )}
-    </Card>
+    </div>
   );
 }
-
-const Card = ({ children }: { children: ReactNode }) => (
-  <div className="mt-6 rounded-lg border border-line p-4">{children}</div>
-);

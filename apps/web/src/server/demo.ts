@@ -122,6 +122,7 @@ async function emailToRohan({ case: { id, familyId, requestType }, parent }: Fou
       answer: checks.answer,
       status: outboundMessages.status,
       providerMessageId: outboundMessages.providerMessageId,
+      sentAt: outboundMessages.createdAt,
     })
     .from(outboundMessages)
     .innerJoin(members, eq(members.id, outboundMessages.memberId))
@@ -130,7 +131,7 @@ async function emailToRohan({ case: { id, familyId, requestType }, parent }: Fou
     .orderBy(desc(outboundMessages.createdAt))
     .limit(1);
   if (!sent) return null;
-  const { checkId, answer, status, providerMessageId } = sent;
+  const { checkId, answer, status, providerMessageId, sentAt } = sent;
   const url = checkId
     ? `/check/${linkToken(checkId, env().DATA_ENCRYPTION_KEY)}`
     : `/family/${familyId}/cases/${id}`;
@@ -140,5 +141,12 @@ async function emailToRohan({ case: { id, familyId, requestType }, parent }: Fou
     : renderReview('en', 'Rohan', about);
   // Past the first few, the worker leaves a demo's emails to this page.
   const pageOnly = status === 'sent' && providerMessageId === null;
-  return { subject, url, answered: answer !== null, mailed: providerMessageId !== null, pageOnly };
+  return {
+    subject,
+    url,
+    sentAt,
+    answered: answer !== null,
+    mailed: providerMessageId !== null,
+    pageOnly,
+  };
 }

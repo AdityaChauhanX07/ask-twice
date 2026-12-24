@@ -15,11 +15,14 @@ export default async function SendPage() {
   if (only && !another) redirect(`/send/${only.id}`);
   if (only) {
     return (
-      <Page title="आपकी मदद कौन करता है? Who helps you with this?">
-        <ul className="divide-y divide-line border-line border-y">
+      <Page title="आपकी मदद कौन करता है? Who helps you with this?" menu={null}>
+        <ul className="border-ink border-t-2">
           {families.map(({ id, guardian }) => (
-            <li key={id}>
-              <Link href={`/send/${id}`} className="block py-4 font-semibold underline">
+            <li key={id} className="border-line border-b">
+              <Link
+                href={`/send/${id}`}
+                className="block py-4 font-semibold text-xl hover:underline"
+              >
                 {guardian}
               </Link>
             </li>
@@ -30,7 +33,7 @@ export default async function SendPage() {
     );
   }
   return (
-    <Page title="हम यह पता नहीं पहचानते. We don’t know this address.">
+    <Page title="हम यह पता नहीं पहचानते. We don’t know this address." menu={null}>
       <p className="break-all font-semibold">{email}</p>
       <p lang="hi" className="mt-4">
         अगर किसी ने आपके लिए Ask Twice शुरू किया है, तो पहले हमारे ईमेल में दिया लिंक खोलिए। ईमेल न मिले, तो उनसे

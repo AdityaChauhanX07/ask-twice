@@ -1,20 +1,24 @@
 import type { ReactNode } from 'react';
+import { type Look, looks } from '../looks';
 
-const looks = {
-  plain: 'bg-[#faf8f2]',
-  hold: 'bg-hold',
-  stop: 'bg-stop text-white',
-  wallpaper: 'bg-[#c9d3cf]',
+const phoneLooks = { ...looks, wallpaper: 'bg-[#c9d3cf]' };
+export type PhoneLook = Look | 'wallpaper';
+
+type Props = {
+  owner: string;
+  time: ReactNode;
+  look: PhoneLook;
+  lang?: string;
+  /** On a real phone, only as tall as what's on it. */
+  fits?: boolean;
+  children: ReactNode;
 };
-export type PhoneLook = keyof typeof looks;
 
-type Props = { owner: string; time: string; look: PhoneLook; lang?: string; children: ReactNode };
-
-export function Phone({ owner, time, look, lang, children }: Props) {
+export function Phone({ owner, time, look, lang, fits, children }: Props) {
   return (
     <div
       lang={lang}
-      className={`flex h-160 w-75 max-md:h-136 flex-col overflow-hidden rounded-[2.5rem] border-3 border-ink text-[1.0625rem] leading-snug transition-colors duration-300 ${looks[look]}`}
+      className={`flex h-160 w-75 flex-col ${fits ? 'max-md:h-auto max-md:min-h-60' : 'max-md:h-136'} overflow-hidden rounded-[2.5rem] border-3 border-ink text-[1.0625rem] leading-snug transition-colors duration-300 ${phoneLooks[look]}`}
     >
       <p className="flex justify-between px-6.5 pt-3 font-semibold text-sm tabular-nums">
         {time}

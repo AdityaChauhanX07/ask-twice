@@ -1,4 +1,5 @@
 import type { originalMessage } from '@/server/message';
+import { Day } from './ui';
 
 type Props = {
   parent: string;
@@ -7,35 +8,40 @@ type Props = {
   path: string;
 };
 
+/** What a parent sent us, for the people who have to judge it. */
 export function Forwarded({ parent, message, path }: Props) {
-  const { text, screenshots, otherFiles, deleted } = message;
+  const { text, screenshots, otherFiles, deletedAt } = message;
   return (
-    <figure className="mt-6 rounded-lg border border-line p-4">
-      <figcaption className="text-base text-muted">What {parent} forwarded</figcaption>
-      {text && <p className="mt-2 whitespace-pre-wrap break-words">{text}</p>}
+    <>
+      {text && <p className="whitespace-pre-wrap font-medium text-lg wrap-anywhere">{text}</p>}
       {screenshots.map((position) => (
         <a
           key={position}
           href={`${path}/screenshot/${position}`}
           target="_blank"
           rel="noreferrer"
-          className="mt-3 block max-w-sm"
+          className="mt-3 block max-w-64"
         >
           {/* biome-ignore lint/performance/noImgElement: private, so it must not be cached */}
           <img
             src={`${path}/screenshot/${position}`}
-            alt="The screenshot they forwarded. Opens full size."
-            className="w-full rounded border border-line"
+            alt="The screenshot they sent us. Opens full size."
+            className="w-full rounded-lg border-2 border-ink"
           />
         </a>
       ))}
-      {deleted && <p className="mt-2">We deleted it after 7 days, as we do with every message.</p>}
+      {deletedAt && (
+        <p>
+          We deleted the message on <Day at={deletedAt} />, after 7 days. Only what we read from it
+          is left.
+        </p>
+      )}
       {otherFiles > 0 && (
-        <p className="mt-3 text-base text-muted">
+        <p className="mt-3">
           {otherFiles === 1 ? 'There’s a file' : `There are ${otherFiles} files`} we can’t show
           here. Ask {parent} what’s in {otherFiles === 1 ? 'it' : 'them'}.
         </p>
       )}
-    </figure>
+    </>
   );
 }

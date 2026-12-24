@@ -23,7 +23,13 @@ export function Pictures({ choose, chosen, tooMuch, max }: Props) {
 
   return (
     <div>
-      <label className="block cursor-pointer rounded-lg border-2 border-muted border-dashed px-4 py-8 text-center font-semibold has-focus-visible:outline-2">
+      <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl bg-hold px-4 py-7 text-center font-semibold text-xl has-focus-visible:outline-3 has-focus-visible:outline-offset-3">
+        <svg width="34" height="34" viewBox="0 0 34 34" fill="none" aria-hidden="true">
+          <g stroke="currentColor" strokeWidth="2.4">
+            <rect x="7" y="2" width="20" height="30" rx="4" />
+            <path d="M17 11v12M11 17h12" />
+          </g>
+        </svg>
         {previews.length > 0 ? chosen : choose}
         <input
           type="file"
@@ -40,7 +46,7 @@ export function Pictures({ choose, chosen, tooMuch, max }: Props) {
       <div className="mt-3 flex flex-wrap gap-3 empty:hidden">
         {previews.map((url) => (
           // biome-ignore lint/performance/noImgElement: a file on their own phone
-          <img key={url} src={url} alt="" className="h-40 rounded border border-line" />
+          <img key={url} src={url} alt="" className="h-40 rounded-lg border-2 border-ink" />
         ))}
       </div>
     </div>

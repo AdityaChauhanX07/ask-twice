@@ -3,9 +3,11 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { findMessage, findParent } from '@/server/parents';
 import { requireAddress } from '@/server/sign-in';
+import { button } from '../../../button';
+import { replyLooks } from '../../../looks';
 import { Refresh } from '../../../refresh';
-import { Time } from '../../../ui';
-import { replyLooks } from '../../looks';
+import { Screen, ScreenTitle } from '../../../screen';
+import { Clock, Day } from '../../../ui';
 import { pageText } from '../../text';
 
 export const metadata: Metadata = { title: 'Our answer · Ask Twice' };
@@ -24,25 +26,27 @@ export default async function AnswerPage({ params }: Props) {
   const { template, sentAt, spokenTo, waiting } = message;
   const reply = spokenTo ? text.spokenTo(spokenTo) : message.reply;
   return (
-    <main lang={locale} className="mx-auto max-w-xl px-5 py-10">
-      {waiting && <Refresh />}
-      <p className="font-extrabold">Ask Twice</p>
-      <section
-        aria-live="polite"
-        className={`mt-8 rounded-lg px-5 py-6 ${replyLooks[spokenTo ? 'spoken_to' : template]}`}
-      >
-        <h1 className="font-extrabold text-3xl leading-tight">{reply.subject}</h1>
-        <p className="wrap-anywhere mt-4 text-xl">{reply.text}</p>
-      </section>
-      {waiting && <p className="mt-4 text-muted">{text.updates}</p>}
-      <p className="mt-4">
-        <Time at={sentAt} />
-      </p>
-      <p className="mt-6">
-        <Link href={back} className="font-semibold underline">
-          {text.another}
-        </Link>
-      </p>
-    </main>
+    <div lang={locale}>
+      <Screen look={replyLooks[spokenTo ? 'spoken_to' : template]}>
+        {waiting && <Refresh />}
+        <div aria-live="polite">
+          <ScreenTitle>{reply.subject}</ScreenTitle>
+          <p className="mt-5 whitespace-pre-line text-[1.375rem] leading-normal wrap-anywhere">
+            {reply.text}
+          </p>
+        </div>
+        <div className="mt-auto pt-10">
+          {waiting && <p className="mb-3">{text.updates}</p>}
+          <p className="flex flex-wrap items-baseline justify-between gap-x-6">
+            <Link href={back} className={button.link}>
+              {text.another}
+            </Link>
+            <span>
+              <Day at={sentAt} locale={locale} short /> <Clock at={sentAt} locale={locale} />
+            </span>
+          </p>
+        </div>
+      </Screen>
+    </div>
   );
 }

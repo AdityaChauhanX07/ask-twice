@@ -1,3 +1,4 @@
+import type { Locale } from '@ask-twice/core';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { loginUrl } from '@/server/sign-in';
@@ -12,33 +13,54 @@ type PageProps = {
   /** Under the title, before anything there is to do. */
   intro?: ReactNode;
   back?: Back;
-  /** Other links than the ones for visitors. Null on pages for parents. */
+  /** Other links than the ones for visitors. Null where nothing should distract people. */
   menu?: ReactNode;
   children: ReactNode;
 };
+
+const columns = 'grid gap-x-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]';
 
 /** The title on the left, everything else on the right. On a phone one is under the other. */
 export function Page({ title, intro, back, menu = <SiteMenu />, children }: PageProps) {
   return (
     <div className="flex min-h-svh flex-col">
       <Header>{menu}</Header>
-      <main className="mx-4 grid gap-x-14 gap-y-7 pt-3 pb-16 md:mx-14 md:pt-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+      <main className={`mx-4 gap-y-7 pt-3 pb-16 md:mx-14 md:pt-5 ${columns}`}>
         <div className="max-w-lg">
-          {back && (
-            <Link
-              href={back.href}
-              className="mb-3 inline-block text-base underline underline-offset-5"
-            >
-              {back.label}
-            </Link>
-          )}
+          {back && <BackLink {...back} />}
           <h1 className="title">{title}</h1>
           {intro && <div className="mt-4 text-muted text-xl">{intro}</div>}
         </div>
         <div className="max-w-2xl lg:pt-1.5">{children}</div>
       </main>
-      <Footer />
+      {menu !== null && <Footer />}
     </div>
+  );
+}
+
+/** For pages with a lot on them: the title and intro side by side, and everything else below. */
+export function WidePage({ title, intro, back, menu = <SiteMenu />, children }: PageProps) {
+  return (
+    <div className="flex min-h-svh flex-col">
+      <Header>{menu}</Header>
+      <main className="mx-4 pt-3 pb-16 md:mx-14 md:pt-5">
+        {back && <BackLink {...back} />}
+        <div className={`gap-y-4 ${columns}`}>
+          <h1 className="title">{title}</h1>
+          {intro && <div className="max-w-xl text-lg text-muted lg:pt-1.5">{intro}</div>}
+        </div>
+        {children}
+      </main>
+      {menu !== null && <Footer />}
+    </div>
+  );
+}
+
+function BackLink({ href, label }: Back) {
+  return (
+    <Link href={href} className="mb-3 inline-block text-base underline underline-offset-5">
+      {label}
+    </Link>
   );
 }
 
@@ -101,7 +123,7 @@ export function Language({ name, preferred }: { name: string; preferred: 'en' | 
   return (
     <label className="block font-semibold">
       Language for our emails
-      <select name={name} defaultValue={preferred} className={`${control} dropdown`}>
+      <select name={name} defaultValue={preferred} className={`${control} dropdown pr-9`}>
         <option value="hi">हिन्दी</option>
         <option value="en">English</option>
       </select>
@@ -113,7 +135,7 @@ export function Relationship({ label, name }: { label: string; name: string }) {
   return (
     <label className="block font-semibold">
       {label}
-      <select name={name} required defaultValue="" className={`${control} dropdown`}>
+      <select name={name} required defaultValue="" className={`${control} dropdown pr-9`}>
         <option value="" disabled>
           Choose one
         </option>
@@ -135,18 +157,21 @@ export function Problem({ children }: { children: ReactNode }) {
   );
 }
 
-const inIndia = new Intl.DateTimeFormat('en-IN', {
-  timeZone: 'Asia/Kolkata',
-  day: 'numeric',
-  month: 'short',
-  hour: 'numeric',
-  minute: '2-digit',
-});
+type TimeProps = { at: Date; locale?: Locale };
 
-export function Time({ at }: { at: Date }) {
-  return (
-    <time dateTime={at.toISOString()} className="text-base text-muted">
-      {inIndia.format(at)}
-    </time>
-  );
-}
+const inIndia = (at: Date, locale: Locale, options: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat(`${locale}-IN`, { timeZone: 'Asia/Kolkata', ...options }).format(at);
+
+export const Clock = ({ at, locale = 'en' }: TimeProps) => (
+  <time dateTime={at.toISOString()} className="tabular-nums">
+    {inIndia(at, locale, { hour: 'numeric', minute: '2-digit' })}
+  </time>
+);
+
+export const Day = ({ at, locale = 'en', short }: TimeProps & { short?: boolean }) => (
+  <time dateTime={at.toISOString()}>
+    {short
+      ? inIndia(at, locale, { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '')
+      : inIndia(at, locale, { day: 'numeric', month: 'long' })}
+  </time>
+);

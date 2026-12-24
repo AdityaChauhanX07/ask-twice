@@ -6,7 +6,11 @@ import { button } from './button';
 export function Mark() {
   return (
     <svg width="26" height="20" viewBox="0 0 26 20" fill="none" aria-hidden="true">
-      <path d="M5 11C5-1 21-1 21 11" stroke="#e0301e" strokeWidth="2.8" />
+      <path
+        d="M5 11C5-1 21-1 21 11"
+        className="stroke-cord in-[.bg-stop]:stroke-current"
+        strokeWidth="2.8"
+      />
       <g stroke="currentColor" strokeWidth="2.4">
         <circle cx="5" cy="15" r="3.8" />
         <circle cx="21" cy="15" r="3.8" />
@@ -15,7 +19,7 @@ export function Mark() {
   );
 }
 
-/** Every page starts with this. Pages for parents have no menu, so that nothing distracts them. */
+/** Every page starts with this. Where someone has one thing to do, there is no menu. */
 export function Header({ children }: { children?: ReactNode }) {
   return (
     <header className="mx-4 flex h-15 shrink-0 items-center justify-between md:mx-14 md:h-18 print:hidden">
@@ -36,9 +40,15 @@ export function Header({ children }: { children?: ReactNode }) {
   );
 }
 
-export function MenuLink({ href, children }: { href: string; children: ReactNode }) {
+type MenuLinkProps = { href: string; onPhones?: boolean; children: ReactNode };
+
+export function MenuLink({ href, onPhones, children }: MenuLinkProps) {
   return (
-    <Link href={href} prefetch={false} className="underline-offset-5 hover:underline max-md:hidden">
+    <Link
+      href={href}
+      prefetch={false}
+      className={`underline-offset-5 hover:underline ${onPhones ? '' : 'max-md:hidden'}`}
+    >
       {children}
     </Link>
   );
@@ -54,6 +64,21 @@ export function SiteMenu() {
       <Link href="/family/new" prefetch={false} className={button.small}>
         Set it up
       </Link>
+    </>
+  );
+}
+
+export function FamilyMenu({ id }: { id: string }) {
+  return (
+    <>
+      <MenuLink href={`/family/${id}`} onPhones>
+        Messages
+      </MenuLink>
+      <MenuLink href={`/family/${id}/people`} onPhones>
+        People
+      </MenuLink>
+      <MenuLink href={`/family/${id}/card`}>Fridge card</MenuLink>
+      <MenuLink href="/privacy">What we keep</MenuLink>
     </>
   );
 }
