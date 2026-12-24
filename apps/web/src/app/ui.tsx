@@ -39,13 +39,20 @@ export function Page({ title, intro, back, menu = <SiteMenu />, children }: Page
 }
 
 /** For pages with a lot on them: the title and intro side by side, and everything else below. */
-export function WidePage({ title, intro, back, menu = <SiteMenu />, children }: PageProps) {
+export function WidePage({
+  title,
+  intro,
+  back,
+  menu = <SiteMenu />,
+  printsTitle = true,
+  children,
+}: PageProps & { printsTitle?: boolean }) {
   return (
     <div className="flex min-h-svh flex-col">
       <Header>{menu}</Header>
       <main className="mx-4 pt-3 pb-16 md:mx-14 md:pt-5">
         {back && <BackLink {...back} />}
-        <div className={`gap-y-4 ${columns}`}>
+        <div className={`gap-y-4 ${columns} ${printsTitle ? '' : 'print:hidden'}`}>
           <h1 className="title">{title}</h1>
           {intro && <div className="max-w-xl text-lg text-muted lg:pt-1.5">{intro}</div>}
         </div>

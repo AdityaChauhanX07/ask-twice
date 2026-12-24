@@ -18,17 +18,18 @@ export default async function CardPage({ params }: { params: Promise<{ id: strin
 
   const { name, inboxAddress } = found.family;
   const address = (
-    <b className="mt-1 block font-bold text-[1.45rem] leading-tight wrap-anywhere">
+    <b className="mt-1 block font-bold text-xl leading-tight wrap-anywhere md:text-[1.45rem] print:text-[1.45rem]">
       {inboxAddress}
     </b>
   );
   return (
     <WidePage
       title="For the fridge"
+      printsTitle={false}
       menu={<FamilyMenu id={id} />}
       intro={`Print this page and put it where ${name} will see it. On a computer that’s Ctrl+P or ⌘P.`}
     >
-      <div className="mt-7 grid max-w-5xl gap-x-12 gap-y-8 rounded-2xl border-2 border-hold bg-hold p-5 md:grid-cols-2 md:p-9 print:mt-0 print:max-w-none print:grid-cols-2 print:border-ink print:p-8">
+      <div className="mt-7 grid max-w-5xl gap-x-12 gap-y-8 rounded-2xl border-2 border-hold bg-hold p-5 md:grid-cols-2 md:p-9 print:mt-0 print:max-w-none print:border-ink print:p-8 print:portrait:grid-cols-1 print:landscape:grid-cols-2">
         <Side lang="hi" title="कोई पैसे मांग रहा है?">
           <li>अभी पैसे मत भेजिए और कोई कोड मत बताइए।</li>
           <li>संदेश या उसका स्क्रीनशॉट यहां भेजिए: {address}</li>
@@ -39,7 +40,7 @@ export default async function CardPage({ params }: { params: Promise<{ id: strin
           <li>Send the message, or a screenshot of it, to {address}</li>
           <li>Wait for our reply. It comes within 20 minutes.</li>
         </Side>
-        <p className="flex items-center gap-2.5 font-semibold text-lg md:col-span-2 print:col-span-2">
+        <p className="flex items-center gap-2.5 font-semibold text-lg md:col-span-2 print:portrait:col-span-1">
           <Mark /> Ask Twice
         </p>
       </div>
