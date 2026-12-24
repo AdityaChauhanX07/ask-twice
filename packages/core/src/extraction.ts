@@ -36,7 +36,8 @@ export const extractionSchema = z.strictObject({
     relationship: z.enum(relationships),
     name: z.string().max(80).nullable(),
   }),
-  // Rupees as written in the message. The database stores paise.
+  // Meant to be rupees, but for a sum in another currency the model often gives the number anyway.
+  // quotedClaim looks up what the message says.
   amount: z.number().positive().max(1e9).nullable(),
   currency: z.literal('INR').nullable(),
   destination: z.strictObject({

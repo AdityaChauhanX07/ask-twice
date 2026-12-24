@@ -1,4 +1,4 @@
-import { rupees } from '@ask-twice/core';
+import { showMoney } from '@ask-twice/core';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -44,7 +44,7 @@ export default async function CheckPage({ params }: { params: Promise<{ token: s
     );
   }
 
-  const amount = claim.amountPaise === null ? null : rupees(claim.amountPaise);
+  const { amount, currency, destination } = claim;
   const sender = isThem ? 'you' : claimed.name;
   return (
     <Page
@@ -64,19 +64,19 @@ export default async function CheckPage({ params }: { params: Promise<{ token: s
         />
       </div>
 
-      {(amount || claim.destination) && (
+      {(amount !== null || destination) && (
         <>
           <dl className="mt-6 grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-1.5">
-            {amount && (
+            {amount !== null && (
               <>
                 <dt className="text-muted">Amount</dt>
-                <dd className="font-semibold">{amount}</dd>
+                <dd className="font-semibold">{showMoney({ amount, currency })}</dd>
               </>
             )}
-            {claim.destination && (
+            {destination && (
               <>
                 <dt className="text-muted">To</dt>
-                <dd className="font-semibold wrap-anywhere">{claim.destination}</dd>
+                <dd className="font-semibold wrap-anywhere">{destination}</dd>
               </>
             )}
           </dl>

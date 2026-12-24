@@ -38,10 +38,10 @@ export async function throughScreenshot(
   const reading = await readImage(await drawChat(text, language, random));
   if (!reading) return null;
 
-  const { amount, destination } = quotedClaim(label, reading.text);
+  const { money, destination } = quotedClaim(label, reading.text);
   const { name } = label.claimed_identity;
   const survived =
-    amount === label.amount &&
+    (label.amount === null || money?.amount === label.amount) &&
     (destination !== null) === (label.destination.value !== null) &&
     (name === null || reading.text.includes(name));
   return survived ? { text: reading.text, label } : null;

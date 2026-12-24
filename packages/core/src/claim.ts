@@ -1,20 +1,45 @@
 import type { Extraction } from './extraction.ts';
+import { type Money, sumsIn } from './money.ts';
 
 /**
  * What the message asks for, keeping only what it really says. The model sometimes completes an
  * address that a screenshot cut off, and nobody should be asked to confirm one that was never sent.
  */
-export function quotedClaim({ amount, destination }: Extraction, text: string) {
+export function quotedClaim(extraction: Extraction, text: string) {
   const digits = westernDigits(text);
-  const { kind, value } = destination;
+  const { kind, value } = extraction.destination;
   const sent =
     value !== null &&
     addressLike.test(westernDigits(value)) &&
     contains(digits, westernDigits(value));
   return {
-    amount: amount !== null && mentionsAmount(digits, amount) ? amount : null,
+    money: quotedMoney(extraction, digits),
     destination: sent ? { kind, value } : null,
   };
+}
+
+function quotedMoney(
+  { amount, request_type, destination }: Extraction,
+  text: string,
+): Money | null {
+  const sums = sumsIn(text);
+  if (amount !== null) {
+    const same = sums.filter((sum) => sum.amount === amount);
+    const quoted = same.find((sum) => sum.currency) ?? same[0];
+    // UPI only moves rupees, so there the message doesn't have to say so.
+    if (quoted && !quoted.currency && destination.kind === 'upi') {
+      return { ...quoted, currency: 'INR' };
+    }
+    return quoted ?? null;
+  }
+  // The model was only taught rupees and usually leaves other currencies out. If the message names
+  // one such sum, that's the one it asks for.
+  if (request_type !== 'money' && request_type !== 'gift_card') return null;
+  const [foreign, ...others] = sums.filter(({ currency }) => currency && currency !== 'INR');
+  const isOnlyOne = others.every(
+    (sum) => sum.amount === foreign?.amount && sum.currency === foreign.currency,
+  );
+  return foreign && isOnlyOne ? foreign : null;
 }
 
 // A UPI ID, a link, or a phone or account number. The model has also answered "6 digit code".
@@ -31,24 +56,6 @@ function contains(text: string, value: string): boolean {
   if (compact === '') return false;
   const spaced = [...compact].map(escapeRegExp).join('[ -]?');
   return new RegExp(`(?<![\\w.@])(?:\\+?91[ -]?)?${spaced}(?![\\w@]|[.-]\\w)`, 'i').test(text);
-}
-
-// We record rupees, so "$1950", "R1200" and "1950 USDT" must not turn into ₹1,950 or ₹1,200.
-const notForeign = '(?<!\\d|\\d\\.|[$€£]\\s?|\\bR)';
-const notForeignAfter = '(?!\\d|\\.\\d|\\s*(?:usdt?|dollars?|euros?|pounds?)\\b)';
-
-function mentionsAmount(text: string, amount: number): boolean {
-  const ungrouped = text.replace(/(?<=\d),(?=\d)/g, '');
-  const written = (value: number, unit = '') =>
-    new RegExp(
-      `${notForeign}${escapeRegExp(String(value))}(?:\\.0+)?${notForeignAfter}${unit}`,
-      'i',
-    ).test(ungrouped);
-  return (
-    written(amount) ||
-    written(amount / 1e3, '\\s*(?:k\\b|thousand|ha[zj]aa?r|हज़ार|हजार)') ||
-    written(amount / 1e5, '\\s*(?:lakh|lac\\b|लाख)')
-  );
 }
 
 function escapeRegExp(literal: string): string {

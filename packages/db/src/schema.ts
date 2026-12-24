@@ -10,11 +10,13 @@ import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
+  char,
   check,
   customType,
   index,
   integer,
   jsonb,
+  numeric,
   pgEnum,
   pgTable,
   primaryKey,
@@ -218,7 +220,9 @@ export const cases = pgTable(
     route: caseRoute(),
     claimedMemberId: uuid().references(() => members.id),
     requestType: requestType(),
-    amountPaise: bigint({ mode: 'number' }),
+    // As the message gives it: 500 and USD, or no currency if the message doesn't name one.
+    amount: numeric({ precision: 14, scale: 2, mode: 'number' }),
+    currency: char({ length: 3 }),
     destinationKind: destinationKind(),
     destination: text(),
     flags: text().array().notNull().default([]),
@@ -227,7 +231,10 @@ export const cases = pgTable(
     // Whose answer or decision closed it. Null when it closed without one.
     closedBy: uuid().references(() => members.id),
   },
-  (t) => [index().on(t.familyId, t.createdAt)],
+  (t) => [
+    index().on(t.familyId, t.createdAt),
+    check('cases_currency_has_amount', sql`${t.currency} is null or ${t.amount} is not null`),
+  ],
 );
 
 export const checks = pgTable(

@@ -32,8 +32,10 @@ test.each(splits)('every label in %s can be read off its text', (split) => {
       const random = seeded(seed);
       const { text, label } = lowercase(fill(retype(written, random), random, false));
       expect(extractionSchema.parse(label)).toEqual(label);
-      const { amount, destination } = quotedClaim(label, text);
-      expect({ text, amount }).toEqual({ text, amount: label.amount });
+      const { money, destination } = quotedClaim(label, text);
+      if (label.amount !== null) {
+        expect({ text, amount: money?.amount }).toEqual({ text, amount: label.amount });
+      }
       expect({ text, value: destination?.value ?? null }).toEqual({
         text,
         value: label.destination.value,

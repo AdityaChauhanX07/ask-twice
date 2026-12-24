@@ -103,7 +103,8 @@ beforeEach(async () => {
     messageId,
     state: 'checking',
     claimedMemberId: rohan,
-    amountPaise: 2_000_000,
+    amount: 20_000,
+    currency: 'INR',
     destination: 'rohan.k@examplebank',
   });
   token = await sendCheck(caseId, rohan, 1);
@@ -141,7 +142,8 @@ test.each([
       action: 'check.answered',
       details: {
         answer,
-        amountPaise: 2_000_000,
+        amount: 20_000,
+        currency: 'INR',
         destination: 'rohan.k@examplebank',
         passkey: 'rohan-phone',
       },

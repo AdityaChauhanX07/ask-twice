@@ -1,4 +1,5 @@
 import type { Extraction } from './extraction.ts';
+import { showMoney } from './money.ts';
 
 export const locales = ['hi', 'en'] as const;
 export type Locale = (typeof locales)[number];
@@ -49,15 +50,11 @@ export const letter: Record<Locale, (name: string, text: string) => string> = {
   hi: (name, text) => `नमस्ते ${name} जी,\n\n${text}\n\nAsk Twice`,
 };
 
-export type Claim = { amountPaise: number | null; destination: string | null };
-
-export function rupees(paise: number): string {
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    trailingZeroDisplay: 'stripIfInteger',
-  }).format(paise / 100);
-}
+export type Claim = {
+  amount: number | null;
+  currency: string | null;
+  destination: string | null;
+};
 
 /** `relative` answered. `claimed` is who the message says it's from, usually the same person. */
 type Verdict = { relative: string; claimed: string } & Claim;
@@ -75,19 +72,19 @@ const verdicts = {
   },
   // Covers what the relative confirmed and nothing else, and never calls the payment safe.
   confirmed: {
-    en: ({ relative, amountPaise, destination }) => {
-      const amount = amountPaise === null ? '' : ` for ${rupees(amountPaise)}`;
+    en: ({ relative, amount, currency, destination }) => {
+      const sum = amount === null ? '' : ` for ${showMoney({ amount, currency })}`;
       const to = destination === null ? '' : ` to ${destination}`;
       return {
         subject: `${relative} says they sent this`,
         text:
-          amount || to
-            ? `${relative} confirmed they sent this, asking${amount}${to}. Before you pay, check that the amount and the address match exactly.`
+          sum || to
+            ? `${relative} confirmed they sent this, asking${sum}${to}. Before you pay, check that the amount and the address match exactly.`
             : `${relative} confirmed they sent this. Before you pay anything, ask them how much and where to.`,
       };
     },
-    hi: ({ relative, amountPaise, destination }) => {
-      const claim = [amountPaise === null ? null : rupees(amountPaise), destination]
+    hi: ({ relative, amount, currency, destination }) => {
+      const claim = [amount === null ? null : showMoney({ amount, currency }), destination]
         .filter((part) => part !== null)
         .join(', ');
       return {

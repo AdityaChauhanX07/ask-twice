@@ -1,5 +1,6 @@
 import { westernDigits } from './claim.ts';
 import type { contactRelationships, Extraction } from './extraction.ts';
+import { sumsIn } from './money.ts';
 import { softwareTalk, turnMarker } from './prompt.ts';
 import type { TemplateName } from './templates.ts';
 
@@ -106,7 +107,8 @@ function sharesFirstName(claimed: string, contact: string): boolean {
 
 const moneyWords = [
   'money|cash\\w*|pay|paying|payments?|deposit|transfer|refund|fees?|loan|borrow|lend|rupees?|rupaye|pais[ae]',
-  'e-?wallet|wallet|upi|paytm|gpay|phonepe|usdt|crypto|bitcoin|gift ?cards?|vouchers?',
+  'e-?wallet|wallet|upi|paytm|gpay|phonepe|zelle|venmo|cash ?app|paypal|usdt|crypto|bitcoin',
+  'gift ?cards?|vouchers?',
   'bills?|premium|recharge|emi|invoice|dollars?|dirhams?|usd|aed|gbp|eur|sar|cad|aud',
   'bank details|account (?:no|number|name|details)|a/c|ifsc|otp|pin|cvv|password|code',
 ];
@@ -116,7 +118,6 @@ const requestPatterns = [
   // A UPI ID is an email address without the dot: rohan.k@bank.
   /[\w.-]+@[a-z]{2,}\b(?![.-]\w)/i,
   /https?:\/\/|\bwww\.|\b(?:bit\.ly|wa\.me|t\.me)\//i,
-  /(?:[₹$€£]|\brs\.?|\binr)\s*\d/i,
   /\d\s*(?:\/-|rs\b|k\b|ha[zj]aa?r\b|lakhs?\b|हज़ार|हजार|लाख)/i,
   /\d{3}[^.!?।\n]*(?:\bbhej|\bsend\b|भेज)/i,
   /(?:\bbhej|\bsend\b|भेज)[^.!?।\n]*\d{3}/i,
@@ -128,7 +129,10 @@ const requestPatterns = [
  */
 export function looksLikeRequest(text: string): boolean {
   const digits = westernDigits(text);
-  return requestPatterns.some((pattern) => pattern.test(digits));
+  return (
+    requestPatterns.some((pattern) => pattern.test(digits)) ||
+    sumsIn(digits).some(({ currency }) => currency)
+  );
 }
 
 export type Answer = { contactId: string; answer: 'yes' | 'no' | 'not_sure' };

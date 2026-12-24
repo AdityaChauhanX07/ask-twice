@@ -91,7 +91,8 @@ export async function answerCheck(token: string, signIn: Account, answer: CheckA
       action: 'check.answered',
       details: {
         answer,
-        amountPaise: current.amountPaise,
+        amount: current.amount,
+        currency: current.currency,
         destination: current.destination,
         passkey: signIn.passkeyId,
       },

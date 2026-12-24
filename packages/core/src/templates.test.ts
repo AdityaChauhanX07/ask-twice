@@ -11,8 +11,8 @@ import {
 } from './templates.ts';
 
 const rohan = { by: 'Rohan', claimed: 'Rohan' };
-const claim = { amountPaise: 2_000_000, destination: 'rohan.k@examplebank' };
-const nothing = { amountPaise: null, destination: null };
+const claim = { amount: 20_000, currency: 'INR', destination: 'rohan.k@examplebank' };
+const nothing = { amount: null, currency: null, destination: null };
 
 test('a yes names exactly what was confirmed', () => {
   const { text } = renderReply('confirmed', 'en', { ...rohan, ...claim });

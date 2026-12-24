@@ -1,4 +1,4 @@
-import { type ReviewReason, rupees } from '@ask-twice/core';
+import { type ReviewReason, showMoney } from '@ask-twice/core';
 import type { auditEvents, cases, members } from '@ask-twice/db';
 
 type Event = Pick<typeof auditEvents.$inferSelect, 'actor' | 'action' | 'details'>;
@@ -112,9 +112,9 @@ export function statusOf({ case: { state, route }, parent, closer }: Row): strin
 }
 
 /** Who the message says it is from, as far as it is one of the family, and what it asks for. */
-export function claimOf({ case: { requestType, amountPaise }, claimed }: Row) {
+export function claimOf({ case: { requestType, amount, currency }, claimed }: Row) {
   const wants = {
-    money: amountPaise === null ? 'asks for money' : `asks for ${rupees(amountPaise)}`,
+    money: amount === null ? 'asks for money' : `asks for ${showMoney({ amount, currency })}`,
     otp_or_code: 'asks for a code',
     gift_card: 'asks for gift cards',
     click_link: 'wants a link opened',
