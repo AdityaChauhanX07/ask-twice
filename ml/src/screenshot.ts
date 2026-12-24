@@ -72,6 +72,19 @@ async function drawChat(text: string, language: Message['language'], random: Ran
   await put(pick(random, ['online', 'last seen today', 'Tap for info']), 18, theme.faint, 110, 100);
 
   let top = 160;
+  async function notice(words: string) {
+    const { input, height } = await write(words, 17, theme.faint, 560);
+    layers.push({ input, left: 80, top });
+    top += height + 24;
+  }
+  const stranger = random() < 0.4;
+  if (stranger) {
+    await notice(`${between(random, 1, 28)} ${pick(random, ['October', 'November'])} 2026`);
+    await notice(
+      'Messages and calls are end-to-end encrypted. No one outside of this chat, not even WhatsApp, can read or listen to them. Tap to learn more.',
+    );
+  }
+
   async function bubble(words: string, ours: boolean) {
     const body = await write(words, 26, theme.ink);
     const time = await write(`${clock()} PM`, 16, theme.faint);
@@ -94,6 +107,12 @@ async function drawChat(text: string, language: Message['language'], random: Ran
   for (const part of splitUp(text, random)) {
     await bubble(part, false);
     if (random() < 0.25) await bubble(pick(random, answers[language]), true);
+  }
+  if (stranger && random() < 0.5) {
+    await notice(
+      "The sender won't see if you read their messages until you reply or add them as a contact",
+    );
+    await notice(pick(random, ['Block      Add', 'You blocked this contact. Tap to unblock.']));
   }
   await put('Message', 24, theme.faint, 90, top + 24);
 
