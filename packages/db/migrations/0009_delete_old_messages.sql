@@ -1,0 +1,1 @@
+ALTER TABLE "messages" ADD COLUMN "content_deleted_at" timestamp with time zone;

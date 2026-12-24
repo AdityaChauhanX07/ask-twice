@@ -7,10 +7,10 @@ import { env } from './env';
 // Anything else, SVG above all, could run a stranger's script on our domain.
 const pictures = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif', 'image/heic'];
 
-type Message = Pick<typeof messages.$inferSelect, 'id' | 'rawTextEnc'>;
+type Message = Pick<typeof messages.$inferSelect, 'id' | 'rawTextEnc' | 'contentDeletedAt'>;
 
 /** The forwarded message as the parent got it. `screenshots` are positions, see `picture`. */
-export async function originalMessage({ id, rawTextEnc }: Message) {
+export async function originalMessage({ id, rawTextEnc, contentDeletedAt }: Message) {
   const { db } = await database();
   const files = await db
     .select({ position: attachments.position, contentType: attachments.contentType })
@@ -23,6 +23,7 @@ export async function originalMessage({ id, rawTextEnc }: Message) {
     text: text?.trim() ?? '',
     screenshots: screenshots.map(({ position }) => position),
     otherFiles: files.length - screenshots.length,
+    deleted: contentDeletedAt !== null,
   };
 }
 

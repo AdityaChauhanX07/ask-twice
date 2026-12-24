@@ -32,7 +32,7 @@ pnpm dev                # web on http://localhost:3000, plus the worker
 
 `pnpm test` needs the database and Tesseract, but not the model. It creates a throwaway one per test file.
 
-To receive real mail, turn off "Agents get only screened mail" in the Agentboxd workspace settings, since forwarded scams are what it holds back. Then register a webhook in Agentboxd for `message.received`, with the `envelope` payload, pointing at `/api/webhooks/agentboxd`. Without it, the worker still finds new mail by polling once a minute. Gmail files mail from Agentboxd's shared domain as spam, so the family page explains how to add a filter, and shows whether the parent has confirmed that our email reached them. Agentboxd's free plan has 10 inboxes. Each family uses one, and all the demo families share one. It also sends 100 emails a day, so a demo visitor gets at most three real ones and sees the rest on the page.
+To receive real mail, turn off "Agents get only screened mail" in the Agentboxd workspace settings, since forwarded scams are what it holds back. Set mail retention there to 7 days, so that Agentboxd's copies go when ours do. Then register a webhook in Agentboxd for `message.received`, with the `envelope` payload, pointing at `/api/webhooks/agentboxd`. Without it, the worker still finds new mail by polling once a minute. Gmail files mail from Agentboxd's shared domain as spam, so the family page explains how to add a filter, and shows whether the parent has confirmed that our email reached them. Agentboxd's free plan has 10 inboxes. Each family uses one, and all the demo families share one. It also sends 100 emails a day, so a demo visitor gets at most three real ones and sees the rest on the page.
 
 ## Deploy
 
@@ -52,7 +52,7 @@ The server's hours are planned around a student credit of $100. It turns itself 
 | Path | What it does |
 | --- | --- |
 | `apps/web` | Next.js. Verifies Agentboxd's signed webhook and queues the message |
-| `apps/worker` | Background jobs: `ingest` opens the case, `extract` reads the message, `route` acts on the policy's decision, `send` delivers replies, `reconcile` finds mail the webhook missed, `purge` deletes demo families after a day |
+| `apps/worker` | Background jobs: `ingest` opens the case, `extract` reads the message, `route` acts on the policy's decision, `send` delivers replies, `reconcile` finds mail the webhook missed, `purge` deletes messages after 7 days and demo families after one |
 | `packages/core` | The model's output schema, the policy engine and every message template |
 | `packages/db` | Schema, migrations, job queues, encryption and the audit log |
 | `ml` | Training our own model: the [labeling guide](ml/labeling-guide.md), the messages it learns from, and the scripts that build the dataset, train on Adaption and score a model |
@@ -68,6 +68,7 @@ Some decisions worth knowing about:
 - **Nobody joins or leaves quietly.** Only a guardian can change a family, within 10 minutes of signing in with their passkey. Every guardian and parent gets an email when someone is added or removed. When someone joins, the guardians are asked to call them, because whoever has their mailbox could have accepted the invite.
 - **Replies are fixed templates.** Neither the model nor the forwarded message can put words in a reply to a parent.
 - **Message text is encrypted** with AES-256-GCM under a key kept outside the database. Job payloads and logs hold ids only.
+- **Messages don't stay.** Text, pictures and what we read off them are deleted after 7 days. The claim (who, how much, where to) and the case's timeline stay. The API key can't delete mail, so a leaked one can't either. Agentboxd's own retention setting takes care of its copies.
 - **The audit log is append-only.** Events are hash-chained per family, and the role the app connects as has no `UPDATE` or `DELETE` on the table. A case's timeline is that log in plain words, and the page checks the chain each time it's shown.
 - **Strangers get no answer.** Only a parent's registered address opens a case, and replies go to that address even if the message sets a different `Reply-To`.
 

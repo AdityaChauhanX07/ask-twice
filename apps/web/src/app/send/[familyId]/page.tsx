@@ -43,6 +43,7 @@ export default async function SendPage({ params, searchParams }: Props) {
             <textarea name="text" rows={3} maxLength={5000} className={control} />
           </label>
           <Submit busy={text.sending}>{text.send}</Submit>
+          <p className="text-base text-muted">{text.deletion}</p>
         </form>
 
         {sent.length > 0 && (

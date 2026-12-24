@@ -8,7 +8,7 @@ type Props = {
 };
 
 export function Forwarded({ parent, message, path }: Props) {
-  const { text, screenshots, otherFiles } = message;
+  const { text, screenshots, otherFiles, deleted } = message;
   return (
     <figure className="mt-6 rounded-lg border border-line p-4">
       <figcaption className="text-base text-muted">What {parent} forwarded</figcaption>
@@ -29,6 +29,7 @@ export function Forwarded({ parent, message, path }: Props) {
           />
         </a>
       ))}
+      {deleted && <p className="mt-2">We deleted it after 7 days, as we do with every message.</p>}
       {otherFiles > 0 && (
         <p className="mt-3 text-base text-muted">
           {otherFiles === 1 ? 'There’s a file' : `There are ${otherFiles} files`} we can’t show

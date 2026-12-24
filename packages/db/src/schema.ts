@@ -154,9 +154,11 @@ export const messages = pgTable(
     // Agentboxd's screening kept the text from us, so there is nothing to read.
     withheld: boolean().notNull().default(false),
     // Sealed, see seal.ts. Empty if they only sent pictures; null means there was text we didn't
-    // keep or can't read. Cleared by the retention job after 7 days.
+    // keep or can't read.
     rawTextEnc: bytea(),
     receivedAt: timestamp({ withTimezone: true }).notNull(),
+    // When the text and the attachments were deleted. What the model read from them stays.
+    contentDeletedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [index().on(t.familyId, t.receivedAt)],
