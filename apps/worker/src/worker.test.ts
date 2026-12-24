@@ -311,14 +311,14 @@ describe('family emails', () => {
   });
 });
 
+async function ingestAndTakeJob(overrides: Partial<InboundMessage> = {}) {
+  await ingest(deps, { messageId: deliver(overrides).id });
+  const [job] = await boss.fetch<{ messageId: string }>('extract');
+  return job!.data;
+}
+
 describe('reading a message', () => {
   const file = (id: string, content_type: string) => ({ id, content_type });
-
-  async function ingestAndTakeJob(overrides: Partial<InboundMessage> = {}) {
-    await ingest(deps, { messageId: deliver(overrides).id });
-    const [job] = await boss.fetch<{ messageId: string }>('extract');
-    return job!.data;
-  }
 
   test('the model’s answer is stored with its version', async () => {
     answers(JSON.stringify(claim));
@@ -875,5 +875,33 @@ describe('demo families', () => {
     const left = await database.db.select({ id: families.id }).from(families);
     expect(left.map(({ id }) => id).sort()).toEqual([family.id, familyId].sort());
     expect(await database.db.select().from(messages)).toHaveLength(1);
+  });
+});
+
+describe('after 7 days', () => {
+  const days = (n: number) => new Date(Date.now() - n * 24 * 60 * 60_000).toISOString();
+  const shot = [{ id: 'shot', content_type: 'image/png' }] as InboundMessage['attachments'];
+
+  test('a message’s text and pictures are deleted, and what we read from it stays', async () => {
+    readImage.mockResolvedValue({ text: 'rohan.k@examplebank', confidence: 90 });
+    answers(JSON.stringify(claim));
+    await extract(deps, await ingestAndTakeJob({ received_at: days(7.1), attachments: shot }));
+    await purge(deps);
+
+    expect(await database.db.select().from(attachments)).toEqual([]);
+    expect(await database.db.select().from(messages)).toMatchObject([
+      { rawTextEnc: null, contentDeletedAt: expect.any(Date) },
+    ]);
+    expect(await database.db.select().from(extractions)).toMatchObject([{ output: claim }]);
+    expect(await database.db.select().from(cases)).toHaveLength(1);
+    expect(await database.db.select().from(auditEvents)).not.toEqual([]);
+  });
+
+  test('and not a day sooner', async () => {
+    await ingestAndTakeJob({ received_at: days(6.9), attachments: shot });
+    await purge(deps);
+    expect(await database.db.select().from(attachments)).toHaveLength(1);
+    const [message] = await database.db.select().from(messages);
+    expect(message).toMatchObject({ rawTextEnc: expect.any(Buffer), contentDeletedAt: null });
   });
 });

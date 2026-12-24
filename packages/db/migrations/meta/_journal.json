@@ -64,6 +64,13 @@
       "when": 1798100826490,
       "tag": "0008_demo_families",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798102507886,
+      "tag": "0009_delete_old_messages",
+      "breakpoints": true
     }
   ]
 }

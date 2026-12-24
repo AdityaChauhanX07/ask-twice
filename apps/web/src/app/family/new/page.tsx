@@ -25,6 +25,10 @@ export default async function NewFamilyPage({ searchParams }: Props) {
         They get their own address to forward messages to. When a message says it’s from you, we ask
         you.
       </p>
+      <p className="mt-3 text-base text-muted">
+        We delete each message and its pictures after 7 days. We keep who it said it was from, what
+        it asked for and what your family answered.
+      </p>
       {problems[problem] && <Problem>{problems[problem]}</Problem>}
 
       <form action={create} className="mt-8 grid gap-10">
