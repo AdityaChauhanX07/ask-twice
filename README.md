@@ -10,7 +10,9 @@ Built for SyntaxHacks 2026.
 
 Working today: someone signs in with a passkey, names their parent and gets an Agentboxd address for the family. They invite the relatives Ask Twice can ask, who each join with a passkey, and print a card for the parent in Hindi and English.
 
-A message forwarded to that address opens a case and gets the "don't pay yet" reply in the same thread. The message, screenshots included, is then read by Gemma 3 4B, and the policy engine decides who has to look at it. If it names a relative, they get a link, sign in, see the original message and answer, and the parent is told what they said. After 10 minutes of silence the next contact is asked, and after 20 the parent is told it isn't confirmed. Guardians see every case with a timeline that updates while it's going on. When a message can't be matched to a relative, they can call it a scam, name the person to ask, or close it after a phone call. Next is uploading a screenshot instead of forwarding an email.
+A message forwarded to that address opens a case and gets the "don't pay yet" reply in the same thread. The message, screenshots included, is then read by Gemma 3 4B, and the policy engine decides who has to look at it. If it names a relative, they get a link, sign in, see the original message and answer, and the parent is told what they said. After 10 minutes of silence the next contact is asked, and after 20 the parent is told it isn't confirmed. Guardians see every case with a timeline that updates while it's going on. When a message can't be matched to a relative, they can call it a scam, name the person to ask, or close it after a phone call.
+
+Parents who don't find email easy can sign in on their phone, send a screenshot or paste the text, and see the answer on the same page. Next is a family that visitors can try without setting one up.
 
 ## Run it locally
 
