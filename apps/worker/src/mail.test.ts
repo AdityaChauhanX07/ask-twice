@@ -11,15 +11,19 @@ const pause = {
   idempotencyKey: 'case-1:pause',
 };
 
-/** Agentboxd's HTTP API with one message in it. Records what we post. */
-function agentboxd(original: object) {
+/** Agentboxd's HTTP API with one message in it, or none. Records what we post. */
+function agentboxd(original: object | null) {
   const posts: { path: string; key: string | null; body: unknown }[] = [];
   const client = new Agentboxd({
     apiKey: 'mr_test',
     fetch: async (input, init) => {
       const request = new Request(input, init);
       const path = new URL(request.url).pathname;
-      if (request.method === 'GET') return Response.json(original);
+      if (request.method === 'GET') {
+        return original
+          ? Response.json(original)
+          : Response.json({ error: { code: 'not_found', message: 'gone' } }, { status: 404 });
+      }
 
       posts.push({ path, key: request.headers.get('idempotency-key'), body: await request.json() });
       return Response.json({ id: 'sent-1' }, { status: 202 });
@@ -58,4 +62,13 @@ test('starts a new thread when the forwarded message is withheld', async () => {
   await mail.reply(pause);
 
   expect(posts.map((post) => post.path.split('/').at(-1))).toEqual(['send']);
+});
+
+test('starts a new thread when the forwarded message has been deleted', async () => {
+  const { mail, posts } = agentboxd(null);
+  await mail.reply(pause);
+
+  expect(posts).toMatchObject([
+    { path: '/v1/inboxes/inbox-1/messages/send', body: { subject: pause.subject } },
+  ]);
 });

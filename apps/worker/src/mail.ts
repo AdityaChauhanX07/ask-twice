@@ -1,5 +1,11 @@
 import { bareAddress } from '@ask-twice/core';
-import { type Agentboxd, DEFAULT_BASE_URL, type Message, type Page } from 'agentboxd';
+import {
+  type Agentboxd,
+  AgentboxdError,
+  DEFAULT_BASE_URL,
+  type Message,
+  type Page,
+} from 'agentboxd';
 
 export type InboundMessage = Pick<
   Message,
@@ -63,12 +69,22 @@ export function agentboxdMail(client: Agentboxd, apiKey: string): Mail {
       const { inboxId, to, text, idempotencyKey } = email;
       // Agentboxd answers to Reply-To, which whoever wrote the message controls. Only stay in the
       // thread when that is the address we mean to write to.
-      const original = await client.messages.get(messageId);
-      if (!original.withheld && bareAddress(original.reply_to ?? original.from) === to) {
+      const original = await client.messages.get(messageId).catch(ignoreDeleted);
+      if (
+        original &&
+        !original.withheld &&
+        bareAddress(original.reply_to ?? original.from) === to
+      ) {
         const reply = await client.messages.reply(inboxId, messageId, { text }, { idempotencyKey });
         return reply.id;
       }
       return send({ ...email, idempotencyKey: `${idempotencyKey}:new-thread` });
     },
   };
+}
+
+// A guardian can settle a case after Agentboxd has deleted the message that opened it.
+function ignoreDeleted(err: unknown) {
+  if (err instanceof AgentboxdError && err.status === 404) return null;
+  throw err;
 }
