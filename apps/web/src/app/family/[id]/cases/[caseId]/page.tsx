@@ -9,7 +9,8 @@ import { reasons, statusOf, summaryOf } from '@/server/timeline';
 import { Forwarded } from '../../../../forwarded';
 import { Refresh } from '../../../../refresh';
 import { Submit } from '../../../../submit';
-import { control, Page, Problem, Time, UsePasskey } from '../../../../ui';
+import { Timeline } from '../../../../timeline';
+import { control, Page, Problem, UsePasskey } from '../../../../ui';
 import { Status } from '../../status';
 import { decide } from './actions';
 
@@ -23,7 +24,7 @@ export default async function CasePage({ params }: Props) {
   const path = `/family/${id}/cases/${caseId}`;
   const signIn = await requireSignIn(path);
   if (!signIn.passkeyId) return <UsePasskey returnTo={path} />;
-  const guardian = await findGuardian(id, signIn);
+  const guardian = await findGuardian(id, signIn, { demo: true });
   const found = guardian && (await findCase(id, caseId));
   if (!found) notFound();
 
@@ -32,7 +33,11 @@ export default async function CasePage({ params }: Props) {
   return (
     <Page
       title={summaryOf(found)}
-      back={{ href: `/family/${id}`, label: `${guardian.family.name}’s Ask Twice` }}
+      back={
+        guardian.family.isSandbox
+          ? { href: '/demo', label: 'Back to the demo' }
+          : { href: `/family/${id}`, label: `${guardian.family.name}’s Ask Twice` }
+      }
     >
       {isUnsettled(found.case) && <Refresh />}
       <Status state={state}>{statusOf(found)}</Status>
@@ -50,14 +55,7 @@ export default async function CasePage({ params }: Props) {
       <WhatWeRead found={found} />
 
       <h2 className="mt-10 font-extrabold text-xl">What happened</h2>
-      <ol className="mt-3 border-line border-l-2 pl-4">
-        {history.entries.map(({ id: entry, at, text }) => (
-          <li key={entry} className="pb-4">
-            <Time at={at} />
-            <p>{text}</p>
-          </li>
-        ))}
-      </ol>
+      <Timeline entries={history.entries} />
       {history.intact ? (
         <p className="text-base text-muted">
           These are Indian times. Every entry carries a fingerprint of the one before it, and they

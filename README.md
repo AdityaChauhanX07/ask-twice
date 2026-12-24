@@ -6,13 +6,17 @@ A message claims to be from your son and asks for money. A parent forwards it to
 
 Built for SyntaxHacks 2026.
 
+## Try it
+
+Open [asktwice.adityachauhan.dev/demo](https://asktwice.adityachauhan.dev/demo) and sign in with your email and a passkey. You play Rohan. Send one of five sample messages as his made-up mother Sunita, or write your own, then answer the email you get and watch what she is told. It takes about two minutes. Sunita is the only part that isn't real: she has no mailbox, so her replies are shown on the page.
+
 ## Status
 
 Working today: someone signs in with a passkey, names their parent and gets an Agentboxd address for the family. They invite the relatives Ask Twice can ask, who each join with a passkey, and print a card for the parent in Hindi and English.
 
 A message forwarded to that address opens a case and gets the "don't pay yet" reply in the same thread. The message, screenshots included, is then read by Gemma 3 4B, and the policy engine decides who has to look at it. If it names a relative, they get a link, sign in, see the original message and answer, and the parent is told what they said. After 10 minutes of silence the next contact is asked, and after 20 the parent is told it isn't confirmed. Guardians see every case with a timeline that updates while it's going on. When a message can't be matched to a relative, they can call it a scam, name the person to ask, or close it after a phone call.
 
-Parents who don't find email easy can sign in on their phone, send a screenshot or paste the text, and see the answer on the same page. Next is a family that visitors can try without setting one up.
+Parents who don't find email easy can sign in on their phone, send a screenshot or paste the text, and see the answer on the same page. Visitors can try all of it with a demo family, which is deleted after a day.
 
 ## Run it locally
 
@@ -28,7 +32,7 @@ pnpm dev                # web on http://localhost:3000, plus the worker
 
 `pnpm test` needs the database and Tesseract, but not the model. It creates a throwaway one per test file.
 
-To receive real mail, turn off "Agents get only screened mail" in the Agentboxd workspace settings, since forwarded scams are what it holds back. Then register a webhook in Agentboxd for `message.received`, with the `envelope` payload, pointing at `/api/webhooks/agentboxd`. Without it, the worker still finds new mail by polling once a minute. Gmail files mail from Agentboxd's shared domain as spam, so the family page explains how to add a filter, and shows whether the parent has confirmed that our email reached them. Agentboxd's free plan has 10 inboxes, and each family uses one.
+To receive real mail, turn off "Agents get only screened mail" in the Agentboxd workspace settings, since forwarded scams are what it holds back. Then register a webhook in Agentboxd for `message.received`, with the `envelope` payload, pointing at `/api/webhooks/agentboxd`. Without it, the worker still finds new mail by polling once a minute. Gmail files mail from Agentboxd's shared domain as spam, so the family page explains how to add a filter, and shows whether the parent has confirmed that our email reached them. Agentboxd's free plan has 10 inboxes. Each family uses one, and all the demo families share one.
 
 ## Deploy
 
@@ -48,7 +52,7 @@ The server's hours are planned around a student credit of $100. It turns itself 
 | Path | What it does |
 | --- | --- |
 | `apps/web` | Next.js. Verifies Agentboxd's signed webhook and queues the message |
-| `apps/worker` | Background jobs: `ingest` opens the case, `extract` reads the message, `route` acts on the policy's decision, `send` delivers replies, `reconcile` finds mail the webhook missed |
+| `apps/worker` | Background jobs: `ingest` opens the case, `extract` reads the message, `route` acts on the policy's decision, `send` delivers replies, `reconcile` finds mail the webhook missed, `purge` deletes demo families after a day |
 | `packages/core` | The model's output schema, the policy engine and every message template |
 | `packages/db` | Schema, migrations, job queues, encryption and the audit log |
 | `ml` | Training our own model: the [labeling guide](ml/labeling-guide.md), the messages it learns from, and the scripts that build the dataset, train on Adaption and score a model |

@@ -1,4 +1,3 @@
-import type { ReplyTemplate } from '@ask-twice/core';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -6,23 +5,10 @@ import { findMessage, findParent } from '@/server/parents';
 import { requireAddress } from '@/server/sign-in';
 import { Refresh } from '../../../refresh';
 import { Time } from '../../../ui';
+import { replyLooks } from '../../looks';
 import { pageText } from '../../text';
 
 export const metadata: Metadata = { title: 'Our answer · Ask Twice' };
-
-const wait = 'bg-hold';
-const stop = 'bg-stop text-white';
-// No green. We never tell anyone that a payment is safe.
-const plain = 'border-2 border-ink';
-const looks: Record<ReplyTemplate, string> = {
-  pause: wait,
-  resend: wait,
-  denied: stop,
-  scam: stop,
-  unverified: stop,
-  confirmed: plain,
-  nothing_asked: plain,
-};
 
 type Props = { params: Promise<{ familyId: string; caseId: string }> };
 
@@ -43,7 +29,7 @@ export default async function AnswerPage({ params }: Props) {
       <p className="font-extrabold">Ask Twice</p>
       <section
         aria-live="polite"
-        className={`mt-8 rounded-lg px-5 py-6 ${spokenTo ? plain : looks[template]}`}
+        className={`mt-8 rounded-lg px-5 py-6 ${replyLooks[spokenTo ? 'spoken_to' : template]}`}
       >
         <h1 className="font-extrabold text-3xl leading-tight">{reply.subject}</h1>
         <p className="wrap-anywhere mt-4 text-xl">{reply.text}</p>

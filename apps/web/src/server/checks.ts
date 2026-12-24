@@ -5,6 +5,7 @@ import {
   type checkAnswer,
   checks,
   enqueue,
+  families,
   hashToken,
   members,
   messages,
@@ -33,11 +34,13 @@ export async function findCheck(token: string, { sub, passkeyId }: Account) {
       message: messages,
       parent: parents,
       claimed: claimedMembers,
+      inDemo: families.isSandbox,
     })
     .from(checks)
     .innerJoin(members, eq(members.id, checks.memberId))
     .innerJoin(users, eq(users.id, members.userId))
     .innerJoin(cases, eq(cases.id, checks.caseId))
+    .innerJoin(families, eq(families.id, cases.familyId))
     .innerJoin(messages, eq(messages.id, cases.messageId))
     .innerJoin(parents, eq(parents.id, messages.senderId))
     .innerJoin(claimedMembers, eq(claimedMembers.id, cases.claimedMemberId))

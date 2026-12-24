@@ -11,7 +11,7 @@ import {
   type Tx,
   users,
 } from '@ask-twice/db';
-import { and, asc, count, desc, eq, gt, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, isNull, ne, not, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { database } from './db';
 import { env } from './env';
@@ -101,13 +101,21 @@ export async function familiesOf({ sub, passkeyId }: SignIn) {
         eq(members.passkeyId, passkeyId),
         eq(members.role, 'guardian'),
         eq(members.status, 'active'),
+        not(families.isSandbox),
       ),
     )
     .orderBy(asc(families.createdAt));
 }
 
-/** The signed-in person as a guardian of this family, or null if they aren't one. */
-export async function findGuardian(familyId: string, { sub, passkeyId }: SignIn) {
+/**
+ * The signed-in person as a guardian of this family, or null if they aren't one. A demo family is
+ * found only if the caller asks for it: visitors can handle its cases, but not add people to it.
+ */
+export async function findGuardian(
+  familyId: string,
+  { sub, passkeyId }: SignIn,
+  { demo = false } = {},
+) {
   if (!passkeyId || !z.uuid().safeParse(familyId).success) return null;
   const { db } = await database();
   const [found] = await db
@@ -122,6 +130,7 @@ export async function findGuardian(familyId: string, { sub, passkeyId }: SignIn)
         eq(members.passkeyId, passkeyId),
         eq(members.role, 'guardian'),
         eq(members.status, 'active'),
+        demo ? undefined : not(families.isSandbox),
       ),
     );
   return found ?? null;
@@ -271,7 +280,7 @@ async function announce(
   }
 }
 
-async function saveUser(tx: Tx, ssoSub: string, email: string) {
+export async function saveUser(tx: Tx, ssoSub: string, email: string) {
   const [user] = await tx
     .insert(users)
     .values({ ssoSub, email })
