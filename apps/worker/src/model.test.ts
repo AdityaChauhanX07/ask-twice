@@ -2,7 +2,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { json } from 'node:stream/consumers';
-import { promptFor } from '@ask-twice/core';
+import { extractionGrammar, promptFor } from '@ask-twice/core';
 import { afterAll, expect, test } from 'vitest';
 import { llamaServer } from './model.ts';
 
@@ -29,7 +29,7 @@ test('sends the prompt the model was trained on', async () => {
   expect(received).toMatchObject({
     messages: [{ role: 'user', content: promptFor('20000 bhejo') }],
     temperature: 0,
-    response_format: { type: 'json_schema' },
+    grammar: extractionGrammar,
   });
 });
 

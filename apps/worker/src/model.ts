@@ -1,4 +1,4 @@
-import { extractionJsonSchema, promptFor } from '@ask-twice/core';
+import { extractionGrammar, promptFor } from '@ask-twice/core';
 import { z } from 'zod';
 
 export type Model = {
@@ -22,10 +22,7 @@ export function llamaServer(baseUrl: string): Model {
           messages: [{ role: 'user', content: promptFor(text) }],
           temperature: 0,
           max_tokens: 300,
-          response_format: {
-            type: 'json_schema',
-            json_schema: { name: 'extraction', schema: extractionJsonSchema },
-          },
+          grammar: extractionGrammar,
         }),
         signal: AbortSignal.timeout(120_000),
       });
