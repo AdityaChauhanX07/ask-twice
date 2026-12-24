@@ -33,7 +33,7 @@ type Written = { subject: string; text: string; replyTo?: string };
 
 /** Delivers one queued email. A retry after a crash reuses the idempotency key, so nobody gets it twice. */
 export async function send(deps: Deps, { outboundId }: Jobs['send']) {
-  const { db, mail } = deps;
+  const { db } = deps;
   const [queued] = await db
     .select({ outbound: outboundMessages, to: members, family: families })
     .from(outboundMessages)
@@ -43,16 +43,9 @@ export async function send(deps: Deps, { outboundId }: Jobs['send']) {
   if (!queued || queued.outbound.status === 'sent') return;
 
   const { outbound, to, family } = queued;
-  const { replyTo, ...written } = await write(deps, queued);
-  const email = {
-    inboxId: family.agentboxdInboxId,
-    to: to.email,
-    idempotencyKey: outbound.idempotencyKey,
-    ...written,
-  };
-  const providerMessageId = replyTo
-    ? await mail.reply({ ...email, messageId: replyTo })
-    : await mail.send(email);
+  // The parent in a demo family is made up. The demo page shows what we would have told them.
+  const madeUp = family.isSandbox && to.role === 'parent';
+  const providerMessageId = madeUp ? null : await deliver(deps, queued);
 
   await db.transaction(async (tx) => {
     await tx
@@ -67,6 +60,17 @@ export async function send(deps: Deps, { outboundId }: Jobs['send']) {
       details: { template: outbound.template, to: to.id },
     });
   });
+}
+
+async function deliver(deps: Deps, queued: Queued): Promise<string> {
+  const { replyTo, ...written } = await write(deps, queued);
+  const email = {
+    inboxId: queued.family.agentboxdInboxId,
+    to: queued.to.email,
+    idempotencyKey: queued.outbound.idempotencyKey,
+    ...written,
+  };
+  return replyTo ? deps.mail.reply({ ...email, messageId: replyTo }) : deps.mail.send(email);
 }
 
 function write(deps: Deps, queued: Queued): Promise<Written> {

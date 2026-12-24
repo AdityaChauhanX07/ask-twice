@@ -1,5 +1,5 @@
 import { enqueueIngest, families, messages } from '@ask-twice/db';
-import { inArray } from 'drizzle-orm';
+import { inArray, not } from 'drizzle-orm';
 import type { Deps } from './deps.ts';
 
 const LOOK_BACK_MS = 24 * 60 * 60 * 1000;
@@ -9,7 +9,10 @@ const LOOK_BACK_MS = 24 * 60 * 60 * 1000;
  * by which time the parent may have paid.
  */
 export async function reconcile({ db, boss, mail, log }: Deps) {
-  const owned = await db.select({ inboxId: families.agentboxdInboxId }).from(families);
+  const owned = await db
+    .select({ inboxId: families.agentboxdInboxId })
+    .from(families)
+    .where(not(families.isSandbox));
   const inboxes = new Set(owned.map((family) => family.inboxId));
   const oldest = Date.now() - LOOK_BACK_MS;
 

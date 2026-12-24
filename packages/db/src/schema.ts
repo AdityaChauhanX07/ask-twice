@@ -72,14 +72,25 @@ export const passkeyUses = pgTable(
   (t) => [primaryKey({ columns: [t.passkeyId, t.usedAt] })],
 );
 
-export const families = pgTable('families', {
-  id: id(),
-  name: text().notNull(),
-  agentboxdInboxId: text().notNull().unique('families_agentboxd_inbox_id_key'),
-  inboxAddress: text().notNull().unique('families_inbox_address_key'),
-  isSandbox: boolean().notNull().default(false),
-  createdAt: createdAt(),
-});
+export const families = pgTable(
+  'families',
+  {
+    id: id(),
+    name: text().notNull(),
+    agentboxdInboxId: text().notNull(),
+    inboxAddress: text().notNull(),
+    // A visitor's demo family. They all send from one inbox, because our Agentboxd plan has ten.
+    // Mail that arrives there is ignored, and the family is deleted after a day.
+    isSandbox: boolean().notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('families_agentboxd_inbox_id_key')
+      .on(t.agentboxdInboxId)
+      .where(sql`not ${t.isSandbox}`),
+    uniqueIndex('families_inbox_address_key').on(t.inboxAddress).where(sql`not ${t.isSandbox}`),
+  ],
+);
 
 export const members = pgTable(
   'members',
