@@ -2,15 +2,17 @@ import { randomUUID } from 'node:crypto';
 import { bareAddress } from '@ask-twice/core';
 import {
   audit,
+  type Db,
   families,
   type Jobs,
+  maxMessagesPerDay,
   members,
   messages,
   openCase,
   queueEmail,
   seal,
 } from '@ask-twice/db';
-import { and, eq, ne, not } from 'drizzle-orm';
+import { and, count, eq, gt, isNotNull, ne, not } from 'drizzle-orm';
 import type { Deps } from './deps.ts';
 
 /** Stores a new message and, if a parent sent it, opens a case and queues the pause reply. */
@@ -47,7 +49,10 @@ export async function ingest(deps: Deps, { messageId }: Jobs['ingest']) {
       ),
     );
   // An out-of-office reply to one of our own emails must not open a case, or we'd answer it forever.
-  const opensCase = parent !== undefined && !mailed.auto_reply;
+  const asksUs = parent !== undefined && !mailed.auto_reply;
+  // The From line of an email can be forged, and every case costs the model time and us emails.
+  const today = parent ? await mailedToday(db, parent.id) : 0;
+  const opensCase = asksUs && today < maxMessagesPerDay;
   // extracted_text drops quoted history, which is where a forwarded message sits, so it comes last.
   const text = mailed.text ?? mailed.extracted_text ?? '';
   const id = randomUUID();
@@ -80,6 +85,14 @@ export async function ingest(deps: Deps, { messageId }: Jobs['ingest']) {
       });
       return;
     }
+    if (asksUs && today === maxMessagesPerDay) {
+      const auditEventId = await audit(tx, {
+        familyId: family.id,
+        actor: `member:${parent.id}`,
+        action: 'message.too_many',
+      });
+      await queueEmail(boss, tx, { auditEventId, template: 'too_many', to: parent });
+    }
     if (!opensCase) return;
 
     // Withheld mail comes without its attachments, whatever the type says.
@@ -92,4 +105,19 @@ export async function ingest(deps: Deps, { messageId }: Jobs['ingest']) {
     const caseId = await openCase(boss, tx, { messageId: id, parent, files });
     await queueEmail(boss, tx, { caseId, template: 'pause', to: parent });
   });
+}
+
+async function mailedToday(db: Db, senderId: string) {
+  const yesterday = new Date(Date.now() - 24 * 60 * 60_000);
+  const [mailed] = await db
+    .select({ messages: count() })
+    .from(messages)
+    .where(
+      and(
+        eq(messages.senderId, senderId),
+        isNotNull(messages.providerMessageId),
+        gt(messages.createdAt, yesterday),
+      ),
+    );
+  return mailed?.messages ?? 0;
 }

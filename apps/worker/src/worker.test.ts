@@ -249,6 +249,21 @@ test('reconcile queues only recent mail we have not stored, once', async () => {
   expect(jobs.map((job) => job.data)).toEqual([{ messageId: missed.id }]);
 });
 
+test('a parent’s mail is checked 20 times a day, and then they are told once', async () => {
+  for (let i = 0; i < 23; i++) await ingest(deps, { messageId: deliver().id });
+
+  expect(await database.db.select().from(cases)).toHaveLength(20);
+  const queued = await database.db.select().from(outboundMessages);
+  expect(queued.filter(({ template }) => template === 'pause')).toHaveLength(20);
+  const [told, ...again] = queued.filter(({ template }) => template === 'too_many');
+  expect(again).toEqual([]);
+  await send(deps, { outboundId: told!.id });
+  expect(sendNew.mock.calls[0]![0]).toMatchObject({
+    to: mum.email,
+    subject: 'अभी किसी को पैसे मत भेजिए। परिवार को फ़ोन कीजिए',
+  });
+});
+
 describe('family emails', () => {
   const member = (role: 'guardian' | 'contact', name: string) =>
     database.db
