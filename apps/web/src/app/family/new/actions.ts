@@ -1,16 +1,16 @@
 'use server';
 
-import { redirect } from 'next/navigation';
-import { createFamily } from '@/server/families';
+import { saveDraft } from '@/server/draft';
 import { newFamily } from '@/server/forms';
-import { loginUrl, requireSignIn } from '@/server/sign-in';
+import { currentSignIn, loginUrl } from '@/server/sign-in';
 
-export async function create(form: FormData) {
-  const signIn = await requireSignIn('/family/new');
-  if (!signIn.passkeyId) redirect(loginUrl('/family/new'));
-  const details = newFamily.safeParse(Object.fromEntries(form));
-  if (!details.success) redirect('/family/new?problem=invalid');
+const finishing = '/family/new/finish';
 
-  const { familyId, problem } = await createFamily(signIn, details.data);
-  redirect(familyId ? `/family/${familyId}/people` : `/family/new?problem=${problem}`);
+/** Checks the form, and says where to go next: to sign in, or straight on if they already have. */
+export async function keep(filledIn: unknown): Promise<{ problem: string } | { next: string }> {
+  const family = newFamily.safeParse(filledIn);
+  if (!family.success) return { problem: 'invalid' };
+  await saveDraft(family.data);
+  const signIn = await currentSignIn();
+  return { next: signIn?.passkeyId ? finishing : loginUrl(finishing) };
 }

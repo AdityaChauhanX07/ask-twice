@@ -26,6 +26,7 @@ import {
   type Member,
   removeMember,
 } from './families';
+import type { NewFamily } from './forms';
 import { findParent } from './parents';
 import type { SignIn } from './sign-in';
 
@@ -71,10 +72,11 @@ afterAll(async () => {
   await testDb.drop();
 });
 
-const setUp = (as = aditi) =>
+const setUp = (as = aditi, contacts: NewFamily['contacts'] = []) =>
   createFamily(as, {
     guardian: { name: 'Aditi', locale: 'en', relationship: 'daughter' },
     parent: { name: 'Sunita', email: 'sunita@example.com', locale: 'hi' },
+    contacts,
   });
 
 beforeEach(async () => {
@@ -134,6 +136,27 @@ test('one form sets up the guardian, who can also be asked, and invites the pare
   expect(await find('sunita@example.com', 'parent')).toMatchObject({ status: 'invited' });
   expect(await testDb.db.select().from(outboundMessages)).toMatchObject([{ template: 'invite' }]);
   expect(await familiesOf(aditi)).toMatchObject([{ id: familyId, name: 'Sunita' }]);
+});
+
+test('relatives named on the form are invited too, and asked in that order', async () => {
+  const priya = { name: 'Priya', email: 'priya@example.com', locale: 'en' } as const;
+  const { familyId: id } = await setUp(aditi, [
+    { ...rohan, relationship: 'son' },
+    { ...priya, relationship: 'daughter' },
+    // Her own address, which she already answers from.
+    { ...priya, email: aditi.email, relationship: 'daughter' },
+  ]);
+  const contacts = await testDb.db
+    .select({ name: members.name, status: members.status })
+    .from(members)
+    .where(and(eq(members.familyId, id!), eq(members.role, 'contact')))
+    .orderBy(members.priority);
+  expect(contacts).toEqual([
+    { name: 'Aditi', status: 'active' },
+    { name: 'Rohan', status: 'invited' },
+    { name: 'Priya', status: 'invited' },
+  ]);
+  expect(await emails()).toEqual(['invite → priya', 'invite → rohan']);
 });
 
 test('one person can look after three families', async () => {

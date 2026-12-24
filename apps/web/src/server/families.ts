@@ -29,6 +29,7 @@ import {
 import { z } from 'zod';
 import { database } from './db';
 import { env } from './env';
+import type { NewFamily } from './forms';
 import { createInbox } from './inbox';
 import type { SignIn } from './sign-in';
 
@@ -47,15 +48,8 @@ const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000);
 /** Changing who is in a family takes a passkey sign-in from the last few minutes. */
 export const isFresh = ({ at }: SignIn) => at > minutesAgo(freshMinutes);
 
-type NewFamily = {
-  guardian: Pick<NewMember, 'name' | 'locale'> & {
-    relationship: NonNullable<Member['relationship']>;
-  };
-  parent: Pick<NewMember, 'name' | 'email' | 'locale'>;
-};
-
 /** Sets up a family with its inbox and returns its id, or says why it can't. */
-export async function createFamily(signIn: SignIn, { guardian, parent }: NewFamily) {
+export async function createFamily(signIn: SignIn, { guardian, parent, contacts }: NewFamily) {
   const { sub, email, passkeyId } = signIn;
   if (!passkeyId) throw new Error('A guardian needs a passkey');
   const { db, boss } = await database();
@@ -106,11 +100,19 @@ export async function createFamily(signIn: SignIn, { guardian, parent }: NewFami
     if (!me) return;
     await audit(tx, { familyId, actor: `member:${me.id}`, action: 'family.created' });
 
-    const [invited] = await tx
-      .insert(members)
-      .values({ ...parent, familyId, role: 'parent' })
-      .returning();
-    if (invited) await invite(boss, tx, me, invited);
+    const others = [
+      { ...parent, role: 'parent' as const },
+      ...contacts.map((contact, i) => ({ ...contact, role: 'contact' as const, priority: 2 + i })),
+    ];
+    for (const other of others) {
+      const [invited] = await tx
+        .insert(members)
+        .values({ ...other, familyId })
+        // The same address twice, or their own. The page then shows who is really in the family.
+        .onConflictDoNothing()
+        .returning();
+      if (invited) await invite(boss, tx, me, invited);
+    }
   });
   return { familyId };
 }

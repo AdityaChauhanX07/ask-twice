@@ -12,25 +12,15 @@ const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
 const locale = z.enum(locales);
 const relationship = z.enum(contactRelationships);
 
-export const newFamily = z
-  .object({
-    guardianName: personName,
-    guardianLocale: locale,
-    relationship,
-    parentName: personName,
-    parentEmail: email,
-    parentLocale: locale,
-  })
-  .transform((form) => ({
-    guardian: {
-      name: form.guardianName,
-      locale: form.guardianLocale,
-      relationship: form.relationship,
-    },
-    parent: { name: form.parentName, email: form.parentEmail, locale: form.parentLocale },
-  }));
-
 const person = { name: personName, email, locale };
+
+export const newFamily = z.object({
+  parent: z.object(person),
+  // Their address is the one they sign in with.
+  guardian: z.object({ name: personName, locale, relationship }),
+  contacts: z.array(z.object({ ...person, relationship })).max(2),
+});
+export type NewFamily = z.infer<typeof newFamily>;
 
 export const newMember = z.discriminatedUnion('role', [
   z.object({ role: z.literal('contact'), relationship, ...person }),
