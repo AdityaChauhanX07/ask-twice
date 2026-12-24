@@ -117,7 +117,12 @@ const inEnglish = (template: ReplyTemplate, { case: current, claimed, closer }: 
 async function emailToRohan({ case: { id, familyId, requestType }, parent }: Found) {
   const { db } = await database();
   const [sent] = await db
-    .select({ checkId: outboundMessages.checkId, answer: checks.answer })
+    .select({
+      checkId: outboundMessages.checkId,
+      answer: checks.answer,
+      status: outboundMessages.status,
+      providerMessageId: outboundMessages.providerMessageId,
+    })
     .from(outboundMessages)
     .innerJoin(members, eq(members.id, outboundMessages.memberId))
     .leftJoin(checks, eq(checks.id, outboundMessages.checkId))
@@ -125,7 +130,7 @@ async function emailToRohan({ case: { id, familyId, requestType }, parent }: Fou
     .orderBy(desc(outboundMessages.createdAt))
     .limit(1);
   if (!sent) return null;
-  const { checkId, answer } = sent;
+  const { checkId, answer, status, providerMessageId } = sent;
   const url = checkId
     ? `/check/${linkToken(checkId, env().DATA_ENCRYPTION_KEY)}`
     : `/family/${familyId}/cases/${id}`;
@@ -133,5 +138,7 @@ async function emailToRohan({ case: { id, familyId, requestType }, parent }: Fou
   const { subject } = checkId
     ? renderCheck('en', 'Rohan', { ...about, claimed: null, requestType: requestType ?? 'none' })
     : renderReview('en', 'Rohan', about);
-  return { subject, url, answered: answer !== null };
+  // Past the first few, the worker leaves a demo's emails to this page.
+  const pageOnly = status === 'sent' && providerMessageId === null;
+  return { subject, url, answered: answer !== null, mailed: providerMessageId !== null, pageOnly };
 }

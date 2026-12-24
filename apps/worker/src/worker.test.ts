@@ -830,6 +830,34 @@ describe('demo families', () => {
     ]);
   });
 
+  test('only a visitor’s first emails are really sent, because the page shows them all', async () => {
+    const { familyId, caseId, visitor } = await demo();
+    for (let i = 0; i < 5; i++) {
+      const [sent] = await database.db
+        .insert(outboundMessages)
+        .values({
+          caseId,
+          memberId: visitor.id,
+          template: 'review',
+          locale: 'en',
+          idempotencyKey: `${familyId}:${i}`,
+        })
+        .returning();
+      await send(deps, { outboundId: sent!.id });
+    }
+    expect(sendNew).toHaveBeenCalledTimes(3);
+    const rows = await database.db.select().from(outboundMessages);
+    expect(rows.filter(({ status }) => status === 'sent')).toHaveLength(5);
+
+    const another = await demo();
+    await database.db.transaction((tx) =>
+      queueEmail(boss, tx, { caseId: another.caseId, template: 'review', to: another.visitor }),
+    );
+    const [job] = await boss.fetch<{ outboundId: string }>('send');
+    await send(deps, job!.data);
+    expect(sendNew).toHaveBeenCalledTimes(4);
+  });
+
   test('they can share an inbox, and mail sent to it is ignored', async () => {
     await demo();
     await demo();
