@@ -2,8 +2,11 @@ import type { Role } from '@ask-twice/core';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import type { ReactNode } from 'react';
 import { currentMembers, findGuardian, isFresh, type Member } from '@/server/families';
 import { loginUrl, requireSignIn } from '@/server/sign-in';
+import { button } from '../../../button';
+import { FamilyMenu } from '../../../frame';
 import { relationshipNames } from '../../../relationships';
 import { Submit } from '../../../submit';
 import { Field, Language, Page, Problem, Relationship, UsePasskey } from '../../../ui';
@@ -12,9 +15,14 @@ import { add, deleteEverything, remove, resend } from './actions';
 export const metadata: Metadata = { title: 'People · Ask Twice' };
 
 const outcomes: Record<string, string> = {
+  created:
+    'That’s everyone. We’ve emailed them a link each. Next, print the card and forward a first message together.',
   added: 'Added. We’ve emailed them a link, and told the rest of the family.',
   removed: 'Removed. We’ve told the rest of the family.',
   invited: 'We’ve emailed them a new link. The old one no longer works.',
+};
+
+const problems: Record<string, string> = {
   invalid: 'Please check the name and the email address. Names can only have letters.',
   already_added: 'That address is already in this list.',
   full: 'This family has as many people as we allow.',
@@ -75,80 +83,108 @@ export default async function PeoplePage({ params, searchParams }: Props) {
     ({ role, status }) => role === 'guardian' && status === 'active',
   );
   return (
-    <Page title="People" back={{ href: `/family/${id}`, label: `${family.name}’s Ask Twice` }}>
-      {outcomes[outcome] && <Problem>{outcomes[outcome]}</Problem>}
-      <p>When a message asks for money, {family.name} forwards it to</p>
-      <p className="mt-1 break-all font-extrabold text-xl">{family.inboxAddress}</p>
-      <p className="mt-2">
-        <Link href={`/family/${id}/card`} className="underline">
-          Print a card for the fridge
-        </Link>
-      </p>
-      <details className="mt-6">
-        <summary className="cursor-pointer font-semibold">Send screenshots without email</summary>
-        <p className="mt-2">
-          On {family.name}’s phone, open{' '}
-          <Link href={`/send/${id}`} prefetch={false} className="underline">
-            this page
-          </Link>
-          , sign in with their email address and add it to the home screen. After that, a screenshot
-          takes a few taps.
+    <Page
+      title="Who’s on the board"
+      menu={<FamilyMenu id={id} />}
+      intro={
+        <>
+          <p>
+            When a message asks for money, {family.name} forwards it to{' '}
+            <b className="inline-block font-semibold text-ink wrap-anywhere">
+              {family.inboxAddress}
+            </b>
+          </p>
+          <ul className="mt-7 border-ink border-t-2 text-base text-ink *:border-line *:border-b">
+            <li>
+              <Link
+                href={`/family/${id}/card`}
+                className="flex min-h-14 items-center font-semibold hover:underline"
+              >
+                Print a card for the fridge
+              </Link>
+            </li>
+            <li>
+              <Fold title="Send screenshots without email">
+                <p>
+                  On {family.name}’s phone, open{' '}
+                  <Link
+                    href={`/send/${id}`}
+                    prefetch={false}
+                    className="underline underline-offset-4"
+                  >
+                    this page
+                  </Link>
+                  , sign in with their email address and add it to the home screen. After that, a
+                  screenshot takes a few taps.
+                </p>
+              </Fold>
+            </li>
+            <li>
+              <Fold title="Keep our emails out of spam">
+                <p>
+                  Mail from new addresses often lands in spam. In Gmail on a computer, do this once
+                  for everyone here:
+                </p>
+                <ol className="mt-2 list-decimal space-y-1 pl-6">
+                  <li>
+                    Open Settings, then “See all settings”, then “Filters and Blocked Addresses”.
+                  </li>
+                  <li>
+                    Choose “Create a new filter” and put{' '}
+                    <span className="wrap-anywhere">{family.inboxAddress}</span> in “From”.
+                  </li>
+                  <li>Choose “Create filter”, tick “Never send it to Spam”, and save.</li>
+                </ol>
+              </Fold>
+            </li>
+          </ul>
+        </>
+      }
+    >
+      {problems[outcome] && <Problem>{problems[outcome]}</Problem>}
+      {outcomes[outcome] && (
+        <p role="status" className="mb-6 rounded-lg border-2 border-ink bg-paper px-5 py-4">
+          {outcomes[outcome]}
         </p>
-      </details>
-      <details className="mt-3">
-        <summary className="cursor-pointer font-semibold">Keep our emails out of spam</summary>
-        <p className="mt-2">
-          Mail from new addresses often lands in spam. In Gmail on a computer, do this once for
-          everyone here:
-        </p>
-        <ol className="mt-2 list-decimal pl-6">
-          <li>Open Settings, then “See all settings”, then “Filters and Blocked Addresses”.</li>
-          <li>
-            Choose “Create a new filter” and put{' '}
-            <span className="break-all">{family.inboxAddress}</span> in “From”.
-          </li>
-          <li>Choose “Create filter”, tick “Never send it to Spam”, and save.</li>
-        </ol>
-      </details>
-
+      )}
       {!canChange && (
-        <p className="mt-8 rounded-lg border border-line px-4 py-3">
-          To add or remove anyone, or delete the family,{' '}
-          <a href={loginUrl(path)} className="font-semibold underline">
-            sign in again with your passkey
+        <p className="mb-9">
+          <a href={loginUrl(path)} className={button.outline}>
+            Use your passkey to change anything here
           </a>
-          .
         </p>
       )}
       {sections.map(({ role, title, about, add: addLabel }) => (
-        <section key={role} className="mt-10">
-          <h2 className="font-extrabold text-xl">{title}</h2>
-          <p className="text-base text-muted">{about}</p>
-          {role === 'guardian' && guardians.length === 1 && (
-            <p className="mt-2 text-base">
-              Add a second one. If you lose your passkey, only another guardian can let you back in.
-            </p>
-          )}
-          <ul className="mt-3 divide-y divide-line border-line border-y">
+        <section key={role} className="mb-11">
+          <h2 className="subtitle">{title}</h2>
+          <p className="mt-1 mb-3.5 text-base text-muted">
+            {about}
+            {role === 'guardian' &&
+              guardians.length === 1 &&
+              ' Add a second one: if you lose your passkey, only another guardian can let you back in.'}
+          </p>
+          <ul className="border-ink border-t-2">
             {members
               .filter((member) => member.role === role)
               .map((member) => (
-                <li key={member.id} className="py-3">
-                  <p className="font-semibold">
-                    {member.name}
-                    {member.relationship && (
-                      <span className="font-normal text-muted">
-                        , {relationshipNames[member.relationship].toLowerCase()}
-                      </span>
-                    )}
-                  </p>
-                  <p className="break-all text-base">{member.email}</p>
-                  <p className="text-base text-muted">{statusOf(member)}</p>
+                <li
+                  key={member.id}
+                  className="flex flex-wrap items-center justify-between gap-x-6 border-line border-b py-3 text-base text-muted"
+                >
+                  <div className="min-w-0">
+                    <p>
+                      <b className="font-semibold text-ink text-xl tracking-tight">{member.name}</b>
+                      {member.relationship &&
+                        `, ${relationshipNames[member.relationship].toLowerCase()}`}
+                    </p>
+                    <p className="wrap-anywhere">{member.email}</p>
+                    <p>{statusOf(member)}</p>
+                  </div>
                   {canChange && (
-                    <div className="mt-1 flex gap-5">
+                    <div className="flex gap-5">
                       <form action={resend.bind(null, id, member.id)}>
                         <Submit look="link" label={`Send ${member.name} a new link`}>
-                          Send a new link
+                          New link
                         </Submit>
                       </form>
                       <form action={remove.bind(null, id, member.id)}>
@@ -162,9 +198,8 @@ export default async function PeoplePage({ params, searchParams }: Props) {
               ))}
           </ul>
           {canChange && (
-            <details className="mt-3">
-              <summary className="cursor-pointer font-semibold">{addLabel}</summary>
-              <form action={add.bind(null, id)} className="mt-4 grid gap-4">
+            <Fold title={addLabel}>
+              <form action={add.bind(null, id)} className="grid max-w-md gap-4">
                 <input type="hidden" name="role" value={role} />
                 <Field label="Name" name="name" />
                 {role === 'contact' && (
@@ -176,29 +211,52 @@ export default async function PeoplePage({ params, searchParams }: Props) {
                   <Submit>Add</Submit>
                 </div>
               </form>
-            </details>
+            </Fold>
           )}
         </section>
       ))}
       {canChange && (
-        <details className="mt-12 border-line border-t pt-6">
-          <summary className="cursor-pointer font-semibold">Delete this family</summary>
-          <p className="mt-2">
-            {family.name} will get no more answers from us. We’ll email the guardians and parents to
-            say so. All messages go right away, and names, addresses and the inbox within a day.
-            This can’t be undone.
-          </p>
-          <form action={deleteEverything.bind(null, id)} className="mt-4 grid gap-4">
-            <label className="flex items-baseline gap-3">
-              <input type="checkbox" required />
-              I’ve told {family.name} to stop forwarding messages
-            </label>
-            <div>
-              <Submit>Delete everything</Submit>
-            </div>
-          </form>
-        </details>
+        <div className="border-ink border-t-2">
+          <Fold title="Delete this family">
+            <p>
+              {family.name} will get no more answers from us. We’ll email the guardians and parents
+              to say so. All messages go right away, and names, addresses and the inbox within a
+              day. This can’t be undone.
+            </p>
+            <form action={deleteEverything.bind(null, id)} className="mt-4 grid gap-4">
+              <label className="flex items-baseline gap-3">
+                <input type="checkbox" required className="size-4.5 accent-ink" />
+                I’ve told {family.name} to stop forwarding messages
+              </label>
+              <div>
+                <Submit>Delete everything</Submit>
+              </div>
+            </form>
+          </Fold>
+        </div>
       )}
     </Page>
+  );
+}
+
+function Fold({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="group">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 font-semibold hover:underline [&::-webkit-details-marker]:hidden">
+        {title}
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 14 14"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          aria-hidden="true"
+          className="shrink-0 group-open:rotate-45"
+        >
+          <path d="M7 0v14M0 7h14" />
+        </svg>
+      </summary>
+      <div className="pb-5">{children}</div>
+    </details>
   );
 }

@@ -88,7 +88,11 @@ export function Setup({ draft, email, problems, problem: before }: Props) {
           />
         </Row>
         <Row title="You" person={you} change={setYou} placeholder="Rohan">
-          <Relationships person={you} change={setYou} label={`You are ${them}’s`} />
+          <Relationships
+            person={you}
+            change={setYou}
+            label={parent.name ? `You’re ${parent.name}’s` : 'You’re their'}
+          />
           <Languages person={you} change={setYou} isWide />
         </Row>
         {others.map((other, i) => {
@@ -96,7 +100,11 @@ export function Setup({ draft, email, problems, problem: before }: Props) {
           return (
             // biome-ignore lint/suspicious/noArrayIndexKey: people are only added and removed at the end
             <Row key={i} title="Someone else we can ask" person={other} change={change}>
-              <Relationships person={other} change={change} label={`They are ${them}’s`} />
+              <Relationships
+                person={other}
+                change={change}
+                label={parent.name ? `They’re ${parent.name}’s` : 'Who they are'}
+              />
               <Email person={other} change={change} label="Their email address" />
               <Languages person={other} change={change} isWide />
             </Row>
@@ -205,7 +213,7 @@ function Relationships({ person, change, label }: FieldProps & { label: string }
       aria-label={label}
       value={person.relationship}
       onChange={({ target }) => change({ ...person, relationship: target.value })}
-      className={`${cell} dropdown border-line border-l`}
+      className={`${cell} dropdown border-line pr-9 border-l`}
     >
       <option value="" disabled>
         {label}…
@@ -225,7 +233,7 @@ function Languages({ person, change, isWide }: FieldProps & { isWide?: boolean }
       aria-label="Language for our emails"
       value={person.locale}
       onChange={({ target }) => change({ ...person, locale: target.value })}
-      className={`${cell} dropdown border-line ${isWide ? 'col-span-2 border-t' : 'border-l'}`}
+      className={`${cell} dropdown border-line pr-9 ${isWide ? 'col-span-2 border-t' : 'border-l'}`}
     >
       <option value="hi">Emails in Hindi</option>
       <option value="en">Emails in English</option>

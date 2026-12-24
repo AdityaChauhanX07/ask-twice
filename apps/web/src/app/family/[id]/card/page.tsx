@@ -3,9 +3,10 @@ import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { findGuardian } from '@/server/families';
 import { requireSignIn } from '@/server/sign-in';
-import { UsePasskey } from '../../../ui';
+import { FamilyMenu, Mark } from '../../../frame';
+import { UsePasskey, WidePage } from '../../../ui';
 
-export const metadata: Metadata = { title: 'Card · Ask Twice' };
+export const metadata: Metadata = { title: 'Fridge card · Ask Twice' };
 
 export default async function CardPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -15,31 +16,46 @@ export default async function CardPage({ params }: { params: Promise<{ id: strin
   const found = await findGuardian(id, signIn);
   if (!found) notFound();
 
-  const address = <strong className="block break-all text-2xl">{found.family.inboxAddress}</strong>;
+  const { name, inboxAddress } = found.family;
+  const address = (
+    <b className="mt-1 block font-bold text-[1.45rem] leading-tight wrap-anywhere">
+      {inboxAddress}
+    </b>
+  );
   return (
-    <main className="mx-auto max-w-2xl px-5 py-10 print:py-0">
-      <p className="mb-8 text-muted print:hidden">
-        Print this page (Ctrl+P or ⌘P) and put it where {found.family.name} will see it.
-      </p>
-      <Side lang="hi" title="कोई पैसे मांग रहा है?">
-        <li>अभी पैसे मत भेजिए और कोई कोड मत बताइए।</li>
-        <li>संदेश या उसका स्क्रीनशॉट यहां भेजिए: {address}</li>
-        <li>हमारे जवाब का इंतज़ार कीजिए। 20 मिनट के अंदर आएगा।</li>
-      </Side>
-      <Side lang="en" title="Is someone asking you for money?">
-        <li>Don’t pay yet, and don’t share any code.</li>
-        <li>Send the message, or a screenshot of it, to {address}</li>
-        <li>Wait for our reply. It comes within 20 minutes.</li>
-      </Side>
-    </main>
+    <WidePage
+      title="For the fridge"
+      menu={<FamilyMenu id={id} />}
+      intro={`Print this page and put it where ${name} will see it. On a computer that’s Ctrl+P or ⌘P.`}
+    >
+      <div className="mt-7 grid max-w-5xl gap-x-12 gap-y-8 rounded-2xl border-2 border-hold bg-hold p-5 md:grid-cols-2 md:p-9 print:mt-0 print:max-w-none print:grid-cols-2 print:border-ink print:p-8">
+        <Side lang="hi" title="कोई पैसे मांग रहा है?">
+          <li>अभी पैसे मत भेजिए और कोई कोड मत बताइए।</li>
+          <li>संदेश या उसका स्क्रीनशॉट यहां भेजिए: {address}</li>
+          <li>हमारे जवाब का इंतज़ार कीजिए। 20 मिनट के अंदर आएगा।</li>
+        </Side>
+        <Side lang="en" title="Is someone asking you for money?">
+          <li>Don’t pay yet, and don’t share any code.</li>
+          <li>Send the message, or a screenshot of it, to {address}</li>
+          <li>Wait for our reply. It comes within 20 minutes.</li>
+        </Side>
+        <p className="flex items-center gap-2.5 font-semibold text-lg md:col-span-2 print:col-span-2">
+          <Mark /> Ask Twice
+        </p>
+      </div>
+    </WidePage>
   );
 }
 
 function Side({ lang, title, children }: { lang: string; title: string; children: ReactNode }) {
   return (
-    <section lang={lang} className="mb-8 break-inside-avoid rounded-lg border-2 border-ink p-6">
-      <h1 className="font-extrabold text-3xl">{title}</h1>
-      <ol className="mt-4 list-decimal space-y-3 pl-7 text-xl">{children}</ol>
+    <section lang={lang}>
+      <h2 className="text-balance font-semibold text-3xl leading-[1.12] tracking-tight lang-hi:font-bold lang-hi:leading-snug lang-hi:tracking-normal">
+        {title}
+      </h2>
+      <ol className="mt-5 list-decimal space-y-3 pl-6 text-xl leading-snug lang-hi:leading-normal">
+        {children}
+      </ol>
     </section>
   );
 }

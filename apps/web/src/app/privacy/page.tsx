@@ -6,12 +6,19 @@ export const metadata: Metadata = { title: 'What we keep · Ask Twice' };
 
 export default function PrivacyPage() {
   return (
-    <Page title="What we keep, and who sees it">
-      <p>
-        <a href="#hi" className="underline" lang="hi">
-          हिन्दी में पढ़िए
-        </a>
-      </p>
+    <Page
+      title="What we keep, and who sees it"
+      intro={
+        <>
+          <p>We keep each message for 7 days, and never use it to train our model.</p>
+          <p className="mt-3">
+            <a href="#hi" className="text-ink underline underline-offset-5" lang="hi">
+              हिन्दी में पढ़िए
+            </a>
+          </p>
+        </>
+      }
+    >
       <Part title="Messages you send us">
         <p>
           We store the text and pictures encrypted, and delete them after 7 days. Our own model
@@ -35,7 +42,7 @@ export default function PrivacyPage() {
         </p>
       </Part>
       <Part title="Companies that help us">
-        <ul className="list-disc pl-6">
+        <ul className="list-disc space-y-2 pl-6">
           <li>
             Agentboxd carries our email. It checks what comes in for scams with its own AI, and
             keeps its copies for 7 days. Messages you send us on this site don’t go through it.
@@ -55,7 +62,7 @@ export default function PrivacyPage() {
         </p>
       </Part>
 
-      <div lang="hi" id="hi" className="mt-14 border-line border-t pt-4">
+      <div lang="hi" id="hi" className="mt-16 scroll-mt-6">
         <Part title="आपके भेजे हुए संदेश">
           <p>
             हम संदेश और तस्वीरें एन्क्रिप्ट करके रखते हैं और 7 दिन बाद मिटा देते हैं। उन्हें हमारे अपने सर्वर पर हमारा
@@ -77,7 +84,7 @@ export default function PrivacyPage() {
           </p>
         </Part>
         <Part title="जो कंपनियां हमारी मदद करती हैं">
-          <ul className="list-disc pl-6">
+          <ul className="list-disc space-y-2 pl-6">
             <li>
               Agentboxd हमारे ईमेल पहुंचाता है। वह आने वाले ईमेल को अपने AI से जांचता है और उनकी कॉपी 7 दिन रखता
               है। जो संदेश आप इस साइट पर भेजते हैं, वे उसके पास नहीं जाते।
@@ -102,8 +109,8 @@ export default function PrivacyPage() {
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="mt-8 grid gap-3">
-      <h2 className="font-extrabold text-xl">{title}</h2>
+    <section className="mb-9 grid gap-3 border-ink border-t-2 pt-4">
+      <h2 className="subtitle">{title}</h2>
       {children}
     </section>
   );
