@@ -67,6 +67,7 @@ const mailbox = new Map<string, InboundMessage>();
 const reply = vi.fn<Deps['mail']['reply']>(async () => randomUUID());
 const sendNew = vi.fn<Deps['mail']['send']>(async () => randomUUID());
 const attachment = vi.fn<Deps['mail']['attachment']>(async (id) => Buffer.from(id));
+const deleteInbox = vi.fn<Deps['mail']['deleteInbox']>();
 const askModel = vi.fn<Deps['model']['extract']>();
 const readImage = vi.fn<Deps['readImage']>();
 
@@ -85,6 +86,7 @@ beforeAll(async () => {
       reply,
       send: sendNew,
       attachment,
+      deleteInbox,
     },
     model: { extract: askModel },
     readImage,
@@ -100,8 +102,9 @@ afterAll(async () => {
 beforeEach(async () => {
   mailbox.clear();
   for (const mock of [reply, sendNew, attachment]) mock.mockClear();
-  for (const mock of [askModel, readImage]) mock.mockReset();
+  for (const mock of [askModel, readImage, deleteInbox]) mock.mockReset();
   await database.db.delete(families);
+  await database.db.delete(users);
   await database.db.execute('delete from pgboss.job');
 
   [family] = (await database.db
@@ -308,6 +311,27 @@ describe('family emails', () => {
       'Aditi added Rohan (rohan@example.com) as a trusted contact. If you didn’t expect this, call Aditi now.',
     );
     expect(reply).not.toHaveBeenCalled();
+  });
+
+  test('a parent is told when the family is deleted, though they are no longer in it', async () => {
+    const aditi = await member('guardian', 'Aditi');
+    await database.db.transaction(async (tx) => {
+      const actor = `member:${aditi.id}`;
+      const auditEventId = await audit(tx, {
+        familyId: family.id,
+        actor,
+        action: 'family.deleted',
+      });
+      await queueEmail(boss, tx, { auditEventId, template: 'family_deleted', to: mum });
+      await tx.update(members).set({ status: 'removed' });
+    });
+
+    const [email] = await sendAll();
+    expect(email).toMatchObject({
+      to: mum.email,
+      subject: 'Aditi ने आपके परिवार का Ask Twice बंद कर दिया है',
+    });
+    expect(email!.text).toContain('sharma@homingbox.net');
   });
 });
 
@@ -903,5 +927,50 @@ describe('after 7 days', () => {
     expect(await database.db.select().from(attachments)).toHaveLength(1);
     const [message] = await database.db.select().from(messages);
     expect(message).toMatchObject({ rawTextEnc: expect.any(Buffer), contentDeletedAt: null });
+  });
+});
+
+describe('a family its guardian deleted', () => {
+  const hoursAgo = (hours: number) => new Date(Date.now() - hours * 60 * 60_000);
+
+  async function deleted(at: Date) {
+    const [user] = await database.db
+      .insert(users)
+      .values({ ssoSub: 'sub-aditi', email: 'aditi@example.com' })
+      .returning();
+    await database.db.insert(members).values({
+      familyId: family.id,
+      userId: user!.id,
+      role: 'guardian',
+      name: 'Aditi',
+      email: user!.email,
+      status: 'removed',
+    });
+    await database.db.update(families).set({ deletedAt: at });
+  }
+
+  test('is gone a day later, with its inbox and the people in it', async () => {
+    await deleted(hoursAgo(25));
+    await purge(deps);
+    expect(deleteInbox).toHaveBeenCalledExactlyOnceWith('inbox-1');
+    expect(await database.db.select().from(families)).toEqual([]);
+    expect(await database.db.select().from(members)).toEqual([]);
+    expect(await database.db.select().from(users)).toEqual([]);
+  });
+
+  test('stays until everyone could be told', async () => {
+    await deleted(hoursAgo(23));
+    await purge(deps);
+    expect(deleteInbox).not.toHaveBeenCalled();
+    expect(await database.db.select().from(users)).toHaveLength(1);
+  });
+
+  test('is tried again if Agentboxd is down', async () => {
+    await deleted(hoursAgo(25));
+    deleteInbox.mockRejectedValueOnce(new Error('HTTP 503'));
+    await purge(deps);
+    expect(await database.db.select().from(families)).toHaveLength(1);
+    await purge(deps);
+    expect(await database.db.select().from(families)).toEqual([]);
   });
 });

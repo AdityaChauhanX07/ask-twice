@@ -1,7 +1,14 @@
 'use server';
 
 import { notFound, redirect } from 'next/navigation';
-import { addMember, findGuardian, inviteAgain, isFresh, removeMember } from '@/server/families';
+import {
+  addMember,
+  deleteFamily,
+  findGuardian,
+  inviteAgain,
+  isFresh,
+  removeMember,
+} from '@/server/families';
 import { newMember } from '@/server/forms';
 import { loginUrl, requireSignIn } from '@/server/sign-in';
 
@@ -28,4 +35,9 @@ export async function remove(familyId: string, memberId: string) {
 export async function resend(familyId: string, memberId: string) {
   const outcome = await inviteAgain(await requireFreshGuardian(familyId), memberId);
   redirect(`/family/${familyId}/people?outcome=${outcome}`);
+}
+
+export async function deleteEverything(familyId: string) {
+  await deleteFamily(await requireFreshGuardian(familyId));
+  redirect('/family/deleted');
 }

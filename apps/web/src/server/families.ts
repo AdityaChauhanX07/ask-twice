@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import type { Role } from '@ask-twice/core';
 import {
   audit,
   families,
@@ -7,11 +6,26 @@ import {
   invites,
   linkToken,
   members,
+  messages,
   queueEmail,
   type Tx,
   users,
 } from '@ask-twice/db';
-import { and, asc, count, desc, eq, gt, inArray, isNull, ne, not, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  not,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { z } from 'zod';
 import { database } from './db';
 import { env } from './env';
@@ -44,9 +58,23 @@ type NewFamily = {
 export async function createFamily(signIn: SignIn, { guardian, parent }: NewFamily) {
   const { sub, email, passkeyId } = signIn;
   if (!passkeyId) throw new Error('A guardian needs a passkey');
-  if ((await familiesOf(signIn)).length >= maxFamilies) return { problem: 'too_many' };
-
   const { db, boss } = await database();
+  const [created] = await db
+    .select({ families: count() })
+    .from(members)
+    .innerJoin(users, eq(users.id, members.userId))
+    .innerJoin(families, eq(families.id, members.familyId))
+    .where(
+      and(
+        eq(users.ssoSub, sub),
+        eq(members.role, 'guardian'),
+        not(families.isSandbox),
+        // Deleted ones count until they are gone, for the same reason removed members do.
+        or(eq(members.status, 'active'), isNotNull(families.deletedAt)),
+      ),
+    );
+  if (created && created.families >= maxFamilies) return { problem: 'too_many' };
+
   const familyId = randomUUID();
   const inbox = await createInbox(familyId, parent.name);
   if (!inbox) return { problem: 'no_inboxes' };
@@ -200,6 +228,37 @@ export async function removeMember(guardian: Member, memberId: string) {
   });
 }
 
+/**
+ * Deletes a family's messages now, and locks everyone out. Their names and addresses stay for one
+ * more day, so that they can be told.
+ */
+export async function deleteFamily(guardian: Member) {
+  const { id, familyId } = guardian;
+  const { db, boss } = await database();
+  await db.transaction(async (tx) => {
+    const [deleted] = await tx
+      .update(families)
+      .set({ deletedAt: new Date() })
+      .where(and(eq(families.id, familyId), isNull(families.deletedAt)))
+      .returning();
+    if (!deleted) return;
+    await tx.delete(messages).where(eq(messages.familyId, familyId));
+
+    const auditEventId = await audit(tx, {
+      familyId,
+      actor: `member:${id}`,
+      action: 'family.deleted',
+    });
+    for (const to of await guardiansAndParents(tx, familyId)) {
+      await queueEmail(boss, tx, { auditEventId, template: 'family_deleted', to });
+    }
+    await tx
+      .update(members)
+      .set({ status: 'removed', passkeyId: null })
+      .where(eq(members.familyId, familyId));
+  });
+}
+
 /** Sends a new link to someone who hasn't joined, or who has lost the passkey they joined with. */
 export async function inviteAgain(guardian: Member, memberId: string) {
   const { db, boss } = await database();
@@ -262,23 +321,25 @@ async function announce(
     action: what.replace('_', '.'),
     details: { member: member.id, role: member.role },
   });
-  const told: Role[] = what === 'member_joined' ? ['guardian'] : ['guardian', 'parent'];
-  const recipients = await tx
-    .select()
-    .from(members)
-    .where(
-      and(
-        eq(members.familyId, member.familyId),
-        inArray(members.role, told),
-        ne(members.status, 'removed'),
-      ),
-    );
-  for (const to of recipients) {
+  for (const to of await guardiansAndParents(tx, member.familyId)) {
+    if (what === 'member_joined' && to.role === 'parent') continue;
     // Someone who was just added gets an invite instead.
     if (to.id === member.id && what !== 'member_removed') continue;
     await queueEmail(boss, tx, { auditEventId, template: what, to });
   }
 }
+
+const guardiansAndParents = (tx: Tx, familyId: string) =>
+  tx
+    .select()
+    .from(members)
+    .where(
+      and(
+        eq(members.familyId, familyId),
+        inArray(members.role, ['guardian', 'parent']),
+        ne(members.status, 'removed'),
+      ),
+    );
 
 export async function saveUser(tx: Tx, ssoSub: string, email: string) {
   const [user] = await tx

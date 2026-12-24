@@ -329,4 +329,29 @@ export function renderChange(locale: Locale, name: string, { what, by, member }:
   return { subject, text: letter[locale](name, text) };
 }
 
-export type OutboundTemplate = ReplyTemplate | Change['what'] | 'check' | 'review' | 'invite';
+/** Sent when a guardian deletes the family, above all so that parents stop relying on us. */
+export function renderFarewell(
+  locale: Locale,
+  name: string,
+  { by, inboxAddress }: { by: string; inboxAddress: string },
+): Email {
+  return {
+    en: {
+      subject: `${by} has turned off Ask Twice for your family`,
+      text: letter.en(
+        name,
+        `Please don’t forward messages to ${inboxAddress} any more, because you won’t get an answer. If someone asks you for money, call your family on the number you’ve always used before you pay.\n\n${by} did this. If you didn’t expect it, call ${by} now. We’re deleting everything we kept about your family.`,
+      ),
+    },
+    hi: {
+      subject: `${by} ने आपके परिवार का Ask Twice बंद कर दिया है`,
+      text: letter.hi(
+        name,
+        `अब ${inboxAddress} पर संदेश मत भेजिए, वहां से कोई जवाब नहीं आएगा। अगर कोई पैसे मांगे, तो भेजने से पहले परिवार को उनके पुराने नंबर पर फ़ोन कीजिए।\n\nयह ${by} ने किया है। अगर आपको इसकी उम्मीद नहीं थी, तो अभी ${by} को फ़ोन करें। आपके परिवार की सारी जानकारी हम मिटा रहे हैं।`,
+      ),
+    },
+  }[locale];
+}
+
+export type OutboundTemplate =
+  ReplyTemplate | Change['what'] | 'family_deleted' | 'check' | 'review' | 'invite';

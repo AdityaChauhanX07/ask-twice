@@ -38,6 +38,7 @@ export type Mail = {
   /** Sends in a new thread. Like `reply`, returns the id of the message that went out. */
   send(email: Email): Promise<string>;
   reply(email: Email & { messageId: string }): Promise<string>;
+  deleteInbox(inboxId: string): Promise<void>;
 };
 
 // Agentboxd's workspace setting "Agents get only screened mail" has to be off: forwarded scams are
@@ -80,10 +81,14 @@ export function agentboxdMail(client: Agentboxd, apiKey: string): Mail {
       }
       return send({ ...email, idempotencyKey: `${idempotencyKey}:new-thread` });
     },
+
+    async deleteInbox(inboxId) {
+      await client.inboxes.delete(inboxId).catch(ignoreDeleted);
+    },
   };
 }
 
-// A guardian can settle a case after Agentboxd has deleted the message that opened it.
+// For messages, that is a guardian settling a case after Agentboxd deleted the mail that opened it.
 function ignoreDeleted(err: unknown) {
   if (err instanceof AgentboxdError && err.status === 404) return null;
   throw err;

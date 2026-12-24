@@ -83,6 +83,8 @@ export const families = pgTable(
     // Mail that arrives there is ignored, and the family is deleted after a day.
     isSandbox: boolean().notNull().default(false),
     createdAt: createdAt(),
+    // A guardian deleted it. The worker removes the inbox and what's left here a day later.
+    deletedAt: timestamp({ withTimezone: true }),
   },
   (t) => [
     uniqueIndex('families_agentboxd_inbox_id_key')

@@ -5,6 +5,7 @@ import {
   invites,
   linkToken,
   members,
+  messages,
   outboundMessages,
   users,
 } from '@ask-twice/db';
@@ -16,6 +17,7 @@ import {
   addMember,
   confirmParent,
   createFamily,
+  deleteFamily,
   familiesOf,
   findGuardian,
   inviteAgain,
@@ -24,6 +26,7 @@ import {
   type Member,
   removeMember,
 } from './families';
+import { findParent } from './parents';
 import type { SignIn } from './sign-in';
 
 let inboxes = 0;
@@ -303,5 +306,40 @@ describe('changing the family', () => {
     expect(await inviteAgain(guardian, member.id)).toBe('invited');
     expect(await join(token, signIn('rohan'))).toBe(false);
     expect(await join(await linkFor(member), signIn('rohan'))).toBe(true);
+  });
+});
+
+describe('deleting a family', () => {
+  test('takes its messages with it and locks everyone out', async () => {
+    const { token } = await addRohan();
+    await join(token, signIn('rohan'));
+    const sunita = await find('sunita@example.com', 'parent');
+    await testDb.db.insert(messages).values({
+      familyId,
+      senderId: sunita.id,
+      fromEmail: sunita.email,
+      receivedAt: new Date(),
+    });
+    await deleteFamily(guardian);
+
+    expect(await testDb.db.select().from(messages)).toEqual([]);
+    expect(await findGuardian(familyId, aditi)).toBeNull();
+    expect(await familiesOf(aditi)).toEqual([]);
+    expect(await findParent(familyId, sunita.email)).toBeNull();
+    const everyone = await testDb.db.select().from(members);
+    expect(everyone.every((member) => member.status === 'removed' && !member.passkeyId)).toBe(true);
+  });
+
+  test('tells the guardians and parents, once', async () => {
+    await deleteFamily(guardian);
+    await deleteFamily(guardian);
+    expect(await emails()).toEqual(['family_deleted → aditi', 'family_deleted → sunita']);
+  });
+
+  test('doesn’t make room for another one the same day', async () => {
+    const { familyId: second } = await setUp();
+    await setUp();
+    await deleteFamily((await findGuardian(second!, aditi))!.guardian);
+    expect(await setUp()).toEqual({ problem: 'too_many' });
   });
 });
