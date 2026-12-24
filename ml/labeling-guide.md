@@ -13,8 +13,8 @@ Pick what the sender finally wants the reader to do.
 | `otp_or_code` | Share a code, PIN, password, or bank or card details |
 | `money` | Send, lend, pay, deposit or recharge anything of value. Also a bill, fine or threat with a number to call about it |
 | `gift_card` | Buy gift cards or vouchers, or send their codes |
-| `click_link` | Open a link or install an app, with no payment asked for yet |
-| `none` | Nothing above. Everyday favours such as "buy milk" are `none` |
+| `click_link` | Open a link, tap a button or install an app, with no payment asked for yet |
+| `none` | Nothing above. Everyday favours such as "buy milk" are `none`. So is a job offer that hasn't asked for anything yet, and a notice that money arrived |
 
 If a message asks for several, the first row that fits wins. A bank's own message with a code, "123456 is your OTP, do not share it", asks for nothing: `none`.
 
