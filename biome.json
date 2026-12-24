@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!packages/db/migrations", "!**/*.md"]
+    "includes": ["**", "!packages/db/migrations", "!apps/web/public", "!**/*.md"]
   },
   "formatter": {
     "indentStyle": "space",
