@@ -130,7 +130,7 @@ async function writeAboutCase(
     default: {
       const reply = renderReply(template, locale, { ...current, claimed, by: closedBy });
       return {
-        replyTo: messageId,
+        replyTo: messageId ?? undefined,
         subject: reply.subject,
         text: letter[locale](to.name, reply.text),
       };

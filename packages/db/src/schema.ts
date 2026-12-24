@@ -133,7 +133,8 @@ export const messages = pgTable(
     familyId: uuid()
       .notNull()
       .references(() => families.id, { onDelete: 'cascade' }),
-    providerMessageId: text().notNull().unique('messages_provider_message_id_key'),
+    // Agentboxd's id. Null for a message sent on our own page.
+    providerMessageId: text().unique('messages_provider_message_id_key'),
     threadId: text(),
     fromEmail: text().notNull(),
     // Null when the sender is not one of the family's parents. Those rows have no text and no case.
@@ -141,7 +142,8 @@ export const messages = pgTable(
     labels: text().array().notNull().default([]),
     // Agentboxd's screening kept the text from us, so there is nothing to read.
     withheld: boolean().notNull().default(false),
-    // Sealed, see seal.ts. Cleared by the retention job after 7 days.
+    // Sealed, see seal.ts. Empty if they only sent pictures; null means there was text we didn't
+    // keep or can't read. Cleared by the retention job after 7 days.
     rawTextEnc: bytea(),
     receivedAt: timestamp({ withTimezone: true }).notNull(),
     createdAt: createdAt(),
@@ -156,9 +158,11 @@ export const attachments = pgTable(
     messageId: uuid()
       .notNull()
       .references(() => messages.id, { onDelete: 'cascade' }),
-    providerAttachmentId: text().notNull(),
+    providerAttachmentId: text(),
+    // A picture sent on our own page, sealed. Emailed ones stay with Agentboxd.
+    imageEnc: bytea(),
     contentType: text().notNull(),
-    // Order in the email. Screenshots of one chat have to be read in sequence.
+    // Order they were sent in. Screenshots of one chat have to be read in sequence.
     position: integer().notNull().default(0),
     // Null until read, and for good if there is no legible text in it.
     ocrTextEnc: bytea(),

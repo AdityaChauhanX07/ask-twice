@@ -1,4 +1,4 @@
-import { attachments, type messages, unseal } from '@ask-twice/db';
+import { attachments, type messages, unseal, unsealBytes } from '@ask-twice/db';
 import { DEFAULT_BASE_URL } from 'agentboxd';
 import { and, eq } from 'drizzle-orm';
 import { database } from './db';
@@ -26,7 +26,7 @@ export async function originalMessage({ id, rawTextEnc }: Message) {
   };
 }
 
-/** Passes on a picture from the email. Whoever calls this has checked that they may see it. */
+/** Passes on a picture the parent sent. Whoever calls this has checked that they may see it. */
 export async function picture(messageId: string, position: string) {
   const { db } = await database();
   const [file] = await db
@@ -35,16 +35,24 @@ export async function picture(messageId: string, position: string) {
     .where(and(eq(attachments.messageId, messageId), eq(attachments.position, Number(position))));
   if (!file || !pictures.includes(file.contentType)) return new Response(null, { status: 404 });
 
+  const { DATA_ENCRYPTION_KEY, AGENTBOXD_API_KEY } = env();
+  if (file.imageEnc) {
+    const image = unsealBytes(file.imageEnc, file.id, DATA_ENCRYPTION_KEY);
+    return show(new Uint8Array(image), file.contentType);
+  }
   const response = await fetch(`${DEFAULT_BASE_URL}/v1/attachments/${file.providerAttachmentId}`, {
-    headers: { authorization: `Bearer ${env().AGENTBOXD_API_KEY}` },
+    headers: { authorization: `Bearer ${AGENTBOXD_API_KEY}` },
   });
   if (!response.ok) return new Response(null, { status: 502 });
-  return new Response(response.body, {
+  return show(response.body, file.contentType);
+}
+
+const show = (body: BodyInit | null, contentType: string) =>
+  new Response(body, {
     headers: {
-      'content-type': file.contentType,
+      'content-type': contentType,
       'content-security-policy': "default-src 'none'; sandbox",
       'x-content-type-options': 'nosniff',
       'cache-control': 'private, no-store',
     },
   });
-}
