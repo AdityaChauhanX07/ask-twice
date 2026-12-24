@@ -62,6 +62,11 @@ export default function Home() {
         If nobody answers in 20 minutes, she is told not to pay until she has spoken to Rohan
         herself. Ask Twice never tells anyone a payment is safe.
       </p>
+      <p className="mt-6 text-base">
+        <Link href="/privacy" className="text-muted underline">
+          What we keep, and who sees it
+        </Link>
+      </p>
     </main>
   );
 }
