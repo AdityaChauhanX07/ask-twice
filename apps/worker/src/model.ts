@@ -1,4 +1,4 @@
-import { extractionJsonSchema, systemPrompt } from '@ask-twice/core';
+import { extractionJsonSchema, promptFor } from '@ask-twice/core';
 import { z } from 'zod';
 
 export type Model = {
@@ -19,10 +19,7 @@ export function llamaServer(baseUrl: string): Model {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: text },
-          ],
+          messages: [{ role: 'user', content: promptFor(text) }],
           temperature: 0,
           max_tokens: 300,
           response_format: {

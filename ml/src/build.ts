@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { systemPrompt } from '@ask-twice/core';
+import { promptFor } from '@ask-twice/core';
 import { fill, type Labelled } from './fill.ts';
 import { type Message, readMessages, type Split } from './messages.ts';
 import { forwarded, garbled, lowercase, retype } from './noise.ts';
@@ -72,11 +72,9 @@ async function drawRows(split: Split, count: number, firstSeed: number, taken: S
 function save(split: Split, rows: Row[]) {
   const lines = rows.map(({ text, label, family, source }) =>
     JSON.stringify({
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: text },
-        { role: 'assistant', content: JSON.stringify(label) },
-      ],
+      prompt: promptFor(text),
+      completion: JSON.stringify(label),
+      text,
       family,
       source,
     }),
