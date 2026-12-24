@@ -157,5 +157,20 @@ export function writeRupees(random: Random, sum: number, language: 'hi' | 'en' |
   return pick(random, ways);
 }
 
+export function foreignSum(random: Random): string {
+  const sum = rupees(random, 20, 5_000);
+  const grouped = sum.toLocaleString('en-US');
+  return pick(random, [
+    `$${grouped}`,
+    `$${sum}`,
+    `${sum} dollars`,
+    `£${sum}`,
+    `€${sum}`,
+    `${sum} USDT`,
+    `USD ${sum}`,
+    `AED ${sum}`,
+  ]);
+}
+
 const devanagari = (sum: number) =>
   String(sum).replace(/\d/g, (digit) => String.fromCharCode(0x0966 + Number(digit)));

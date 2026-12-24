@@ -11,10 +11,19 @@ const themes = [
   { page: '#ffffff', theirs: '#efefef', ours: '#3797f0', ink: '#111111', faint: '#737373' },
   { page: '#0b141a', theirs: '#202c33', ours: '#005c4b', ink: '#e9edef', faint: '#8696a0' },
 ];
+const savedAs = [
+  'HR Team',
+  'Hostel',
+  'Office',
+  'Society Group',
+  'Beta',
+  'Bank Wale',
+  'Do not pick up',
+];
 const answers = {
-  hinglish: ['kaun?', 'haan beta', 'kya hua', 'kitna chahiye', 'ok', 'ruko'],
-  en: ['Who is this?', 'ok', 'What happened?', 'How much', 'Yes?', 'wait'],
-  hi: ['कौन?', 'हाँ बेटा', 'क्या हुआ', 'रुको', 'ठीक है'],
+  hinglish: ['kaun?', 'haan beta', 'kya hua', 'kitna chahiye', 'ok', 'ruko', 'pehle call karo'],
+  en: ['Who is this?', 'ok', 'What happened?', 'How much', 'Yes?', 'wait', 'I will ask dad first'],
+  hi: ['कौन?', 'हाँ बेटा', 'क्या हुआ', 'रुको', 'ठीक है', 'पहले फ़ोन करो'],
 };
 
 /**
@@ -40,6 +49,7 @@ export async function throughScreenshot(
 
 async function drawChat(text: string, language: Message['language'], random: Random) {
   const theme = pick(random, themes);
+  const instagram = theme === themes[1];
   const font = pick(random, ['Noto Sans', 'DejaVu Sans', 'Liberation Sans']);
   const layers: OverlayOptions[] = [];
   let hour = between(random, 1, 11);
@@ -67,8 +77,8 @@ async function drawChat(text: string, language: Message['language'], random: Ran
 
   await put(clock(), 20, theme.faint, 30, 14);
   await put(`${between(random, 9, 98)}%`, 20, theme.faint, 640, 14);
-  const sender = `+91 5${between(random, 1000, 9999)} ${between(random, 10_000, 99_999)}`;
-  await put(sender, 28, theme.ink, 110, 62);
+  const number = `+91 5${between(random, 1000, 9999)} ${between(random, 10_000, 99_999)}`;
+  await put(random() < 0.3 ? pick(random, savedAs) : number, 28, theme.ink, 110, 62);
   await put(pick(random, ['online', 'last seen today', 'Tap for info']), 18, theme.faint, 110, 100);
 
   let top = 160;
@@ -78,7 +88,11 @@ async function drawChat(text: string, language: Message['language'], random: Ran
     top += height + 24;
   }
   const stranger = random() < 0.4;
-  if (stranger) {
+  if (stranger && instagram) {
+    await notice(`${between(random, 0, 9)} followers - ${between(random, 0, 9)} posts`);
+    await notice("You don't follow each other on Instagram");
+    await notice('New Instagram account      View profile');
+  } else if (stranger) {
     await notice(`${between(random, 1, 28)} ${pick(random, ['October', 'November'])} 2026`);
     await notice(
       'Messages and calls are end-to-end encrypted. No one outside of this chat, not even WhatsApp, can read or listen to them. Tap to learn more.',
@@ -108,7 +122,7 @@ async function drawChat(text: string, language: Message['language'], random: Ran
     await bubble(part, false);
     if (random() < 0.25) await bubble(pick(random, answers[language]), true);
   }
-  if (stranger && random() < 0.5) {
+  if (stranger && !instagram && random() < 0.5) {
     await notice(
       "The sender won't see if you read their messages until you reply or add them as a contact",
     );

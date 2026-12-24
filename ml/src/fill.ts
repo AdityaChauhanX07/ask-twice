@@ -48,6 +48,8 @@ export function fill(message: Message, random: Random, heldOut: boolean): Labell
       destination = { kind: 'phone', value };
       return value;
     },
+    // We only record rupees, so other money leaves the amount empty.
+    dollars: () => fakes.foreignSum(random),
     account: () => {
       const { value, written } = fakes.bankAccount(random);
       destination = { kind: 'bank_account', value };
@@ -58,6 +60,8 @@ export function fill(message: Message, random: Random, heldOut: boolean): Labell
       destination = { kind: 'link', value };
       return value;
     },
+    link_cut: () =>
+      `${fakes.link(random).slice(0, between(random, 9, 14))}${pick(random, ['…', '...'])}`,
   };
 
   const text = message.text
