@@ -43,11 +43,11 @@ export function UsePasskey({ returnTo }: { returnTo: string }) {
   );
 }
 
-export function SignOut() {
+export function SignOut({ label = 'Sign out' }: { label?: string }) {
   return (
     <form method="post" action="/auth/logout" className="mt-6">
       <button type="submit" className="cursor-pointer font-semibold underline">
-        Sign out
+        {label}
       </button>
     </form>
   );

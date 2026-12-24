@@ -114,7 +114,7 @@ const unverified = {
 const scam = {
   en: (guardian) => ({
     subject: 'Don’t pay. This is a scam',
-    text: `${guardian} looked at the message you forwarded and says it’s a scam. Don’t send money and don’t reply to that number.`,
+    text: `${guardian} looked at the message you sent us and says it’s a scam. Don’t send money and don’t reply to that number.`,
   }),
   hi: (guardian) => ({
     subject: 'पैसे मत भेजिए। यह धोखाधड़ी है',

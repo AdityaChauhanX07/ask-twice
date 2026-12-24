@@ -92,6 +92,17 @@ export default async function PeoplePage({ params, searchParams }: Props) {
         </Link>
       </p>
       <details className="mt-6">
+        <summary className="cursor-pointer font-semibold">Send screenshots without email</summary>
+        <p className="mt-2">
+          On {family.name}’s phone, open{' '}
+          <Link href={`/send/${id}`} prefetch={false} className="underline">
+            this page
+          </Link>
+          , sign in with their email address and add it to the home screen. After that, a screenshot
+          takes a few taps.
+        </p>
+      </details>
+      <details className="mt-3">
         <summary className="cursor-pointer font-semibold">Keep our emails out of spam</summary>
         <p className="mt-2">
           Mail from new addresses often lands in spam. In Gmail on a computer, do this once for
