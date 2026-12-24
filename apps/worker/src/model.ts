@@ -11,18 +11,21 @@ const completion = z.object({
   choices: z.tuple([z.object({ message: z.object({ content: z.string() }) })]),
 });
 
-/** A llama.cpp server. Its `--alias` is what we record as the model version. */
-export function llamaServer(baseUrl: string): Model {
+/**
+ * A llama.cpp server. Its `--alias` is what we record as the model version. The options are for the
+ * evaluation, which also tries another prompt, and the model without its grammar.
+ */
+export function llamaServer(baseUrl: string, { grammar = true, prompt = promptFor } = {}): Model {
   return {
     async extract(text) {
       const res = await fetch(new URL('/v1/chat/completions', baseUrl), {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          messages: [{ role: 'user', content: promptFor(text) }],
+          messages: [{ role: 'user', content: prompt(text) }],
           temperature: 0,
           max_tokens: 300,
-          grammar: extractionGrammar,
+          ...(grammar && { grammar: extractionGrammar }),
         }),
         signal: AbortSignal.timeout(120_000),
       });

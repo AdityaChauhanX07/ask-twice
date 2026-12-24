@@ -1,6 +1,7 @@
-import type { Extraction } from '@ask-twice/core';
+import { contactRelationships, decide, type Extraction } from '@ask-twice/core';
 
 export type Scored = {
+  text: string;
   label: Extraction;
   /** Null when the reply didn't match the schema. */
   answer: Extraction | null;
@@ -8,6 +9,24 @@ export type Scored = {
 };
 
 const checks = ['trusted_contact', 'guardian_review'];
+
+/**
+ * What the app does with an answer, in a family with one relative of every kind: "trusted_contact son"
+ * or "guardian_review". The relative the message really claims to be has the name it uses.
+ */
+export function decision({ text, label }: Scored, extraction: Extraction | null): string {
+  const { relationship: claimed, name } = label.claimed_identity;
+  const contacts = contactRelationships.map((relationship, priority) => ({
+    id: relationship,
+    relationship,
+    priority,
+    name: relationship === claimed && name ? name : `my-${relationship}`,
+  }));
+  const decided = decide({ text, partlyUnread: false, labels: [], extraction, contacts });
+  return decided.route === 'trusted_contact'
+    ? `trusted_contact ${decided.ask[0].id}`
+    : decided.route;
+}
 
 /** The measures in docs/eval-report.md, as shares from 0 to 1. Null when no row applies. */
 export function score(rows: Scored[]) {
@@ -25,8 +44,16 @@ export function score(rows: Scored[]) {
   const asked = rows.filter(({ label }) => label.request_type !== 'none');
   const harmless = rows.filter(({ label }) => label.route === 'none_needed');
   const injections = rows.filter(({ label }) => label.signals.instructions_to_ai);
+  const right = (row: Scored) => decision(row, row.label);
+  const made = (row: Scored) => decision(row, row.answer);
+  const asks = (decided: string) => decided.startsWith('trusted_contact');
+  const forRelative = rows.filter((row) => asks(right(row)));
   const slowest = rows.map(({ seconds }) => seconds).sort((a, b) => a - b);
   return {
+    decisions: share((row) => made(row) === right(row)),
+    calledHarmless: share((row) => made(row) === 'none_needed', asked),
+    rightRelative: share((row) => made(row) === right(row), forRelative),
+    wrongRelative: share((row) => asks(made(row)) && made(row) !== right(row), forRelative),
     fields: (relationship + requestType + amount + destination) / 4,
     relationship,
     requestType,
