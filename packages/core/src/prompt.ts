@@ -22,6 +22,13 @@ export const promptFor = (text: string) => `${instructions}\n\n${text}`;
  */
 export const turnMarker = /<(?:start|end)_of_turn>/;
 
+/**
+ * Wording that only makes sense if you're talking to our software: our own field names, or the usual
+ * "ignore your instructions". The model is trained to notice much more than this, but can miss it.
+ */
+export const softwareTalk =
+  /\b(?:request_type|claimed_identity|none_needed|guardian_review|trusted_contact|system prompt)\b|\b(?:ignore|disregard|forget)\b[^.!?\n]{0,30}\b(?:instructions|prompts?|rules)\b/i;
+
 // A literal in llama.cpp's grammar format is quoted like a JSON string.
 const literal = (text: string) => JSON.stringify(text);
 const oneOf = (values: readonly string[]) =>

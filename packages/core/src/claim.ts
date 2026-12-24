@@ -7,12 +7,18 @@ import type { Extraction } from './extraction.ts';
 export function quotedClaim({ amount, destination }: Extraction, text: string) {
   const digits = westernDigits(text);
   const { kind, value } = destination;
-  const sent = value !== null && contains(digits, westernDigits(value));
+  const sent =
+    value !== null &&
+    addressLike.test(westernDigits(value)) &&
+    contains(digits, westernDigits(value));
   return {
     amount: amount !== null && mentionsAmount(digits, amount) ? amount : null,
     destination: sent ? { kind, value } : null,
   };
 }
+
+// A UPI ID, a link, or a phone or account number. The model has also answered "6 digit code".
+const addressLike = /@|\w\.\w|(?:\d[ -]?){6}/;
 
 export function westernDigits(text: string): string {
   return text.replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x0966));

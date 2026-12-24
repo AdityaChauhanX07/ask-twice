@@ -21,6 +21,7 @@ test.each([
   ['cut short by the model', 'bhejo rohan.k@examplebank', 'rohan.k@example'],
   ['with a digit changed', 'Call 90000 00001', '9000000007'],
   ['never mentioned', 'bhejo jaldi', 'rohan.k@examplebank'],
+  ['that isn’t one', 'wo 6 digit code bhej do', '6 digit code'],
 ])('drops a destination %s', (_, text, value) => {
   expect(claim(text, null, value).destination).toBeNull();
 });
