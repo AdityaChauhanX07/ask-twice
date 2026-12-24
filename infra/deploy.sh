@@ -36,6 +36,7 @@ compose() {
 
 docker login ghcr.io --username adityachauhanx07 --password-stdin <<<"$GITHUB_TOKEN"
 trap 'docker logout ghcr.io' EXIT
+./fetch-model.sh
 compose --profile migrate pull --quiet
 compose run --rm migrate
 compose up --detach --remove-orphans --wait --wait-timeout 1200

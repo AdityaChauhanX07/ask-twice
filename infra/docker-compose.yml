@@ -16,18 +16,21 @@ services:
       interval: 2s
       retries: 15
 
-  # The stock Gemma 3 4B until our fine-tune is trained. The first start downloads 2.5 GB.
+  # Qwen3.5 4B with our own training on top. fetch-model.sh gets that part, and the first start
+  # downloads the other 3 GB.
   model:
     image: ghcr.io/ggml-org/llama.cpp:server-b13597
     command: >-
-      --hf-repo ggml-org/gemma-3-4b-it-GGUF:Q4_K_M --no-mmproj --no-ui
-      --alias gemma-3-4b-it-q4 --ctx-size 4096 --parallel 1 --host 0.0.0.0
-    environment:
-      LLAMA_CACHE: /models
+      --model /models/Qwen3.5-4B-Q4_K_M.gguf
+      --model-url https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF/resolve/8d43d974efc48399cb58957ad49c8b26bf5a109c/Qwen3.5-4B-Q4_K_M.gguf
+      --lora /adapter/ask-twice-qwen-1.gguf --alias ask-twice-qwen-1
+      --chat-template-kwargs '{"enable_thinking":false}'
+      --ctx-size 4096 --parallel 1 --host 0.0.0.0 --no-ui
     ports:
       - 127.0.0.1:8080:8080
     volumes:
       - models:/models
+      - ./model:/adapter:ro
     healthcheck:
       test: curl -fs http://localhost:8080/health
       interval: 5s

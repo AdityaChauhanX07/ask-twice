@@ -14,18 +14,19 @@ Open [asktwice.adityachauhan.dev/demo](https://asktwice.adityachauhan.dev/demo) 
 
 Working today: someone signs in with a passkey, names their parent and gets an Agentboxd address for the family. They invite the relatives Ask Twice can ask, who each join with a passkey, and print a card for the parent in Hindi and English.
 
-A message forwarded to that address opens a case and gets the "don't pay yet" reply in the same thread. The message, screenshots included, is then read by Gemma 3 4B, and the policy engine decides who has to look at it. If it names a relative, they get a link, sign in, see the original message and answer, and the parent is told what they said. After 10 minutes of silence the next contact is asked, and after 20 the parent is told it isn't confirmed. Guardians see every case with a timeline that updates while it's going on. When a message can't be matched to a relative, they can call it a scam, name the person to ask, or close it after a phone call.
+A message forwarded to that address opens a case and gets the "don't pay yet" reply in the same thread. The message, screenshots included, is then read by our own fine-tune of Qwen3.5 4B, and the policy engine decides who has to look at it. If it names a relative, they get a link, sign in, see the original message and answer, and the parent is told what they said. After 10 minutes of silence the next contact is asked, and after 20 the parent is told it isn't confirmed. Guardians see every case with a timeline that updates while it's going on. When a message can't be matched to a relative, they can call it a scam, name the person to ask, or close it after a phone call.
 
 Parents who don't find email easy can sign in on their phone, send a screenshot or paste the text, and see the answer on the same page. Visitors can try all of it with a demo family, which is deleted after a day.
 
 ## Run it locally
 
-You need Node 22.18 or newer, pnpm, Docker, and Tesseract with its Hindi data (`apt install tesseract-ocr tesseract-ocr-hin`, or `brew install tesseract tesseract-lang`). The model takes about 3 GB of memory and, on a 4-core CPU, 25 to 45 seconds per message.
+You need Node 22.18 or newer, pnpm, Docker, and Tesseract with its Hindi data (`apt install tesseract-ocr tesseract-ocr-hin`, or `brew install tesseract tesseract-lang`). The model takes about 4 GB of memory and, on a 4-core CPU, around 15 seconds per message.
 
 ```sh
 cp .env.example .env    # then fill in the empty values
 pnpm install
-docker compose -f infra/docker-compose.yml up -d --wait   # downloads a 2.5 GB model the first time
+infra/fetch-model.sh    # the part of the model we trained, 85 MB
+docker compose -f infra/docker-compose.yml up -d --wait   # downloads the other 3 GB the first time
 pnpm db:migrate
 pnpm dev                # web on http://localhost:3000, plus the worker
 ```
