@@ -2,19 +2,19 @@
 
 Scam checkers guess from the wording. Ask Twice asks the real person.
 
-A message claims to be from your son and asks for money. A parent forwards it to the family's Ask Twice address and is told, within a minute, not to pay yet. Ask Twice then asks the real son, who answers with his passkey, and the parent gets that answer in Hindi or English. If nobody answers in 20 minutes, the reply is "unverified, don't pay". It never tells anyone a payment is safe.
+A message claims to be from your son and asks for money. A parent forwards it to the family's Ask Twice address and is told, within a minute, not to pay yet. Ask Twice then asks the real son, who answers with his passkey, and the parent gets that answer in English or Hindi. If nobody answers in 20 minutes, the reply is "unverified, don't pay". It never tells anyone a payment is safe.
 
 Built for SyntaxHacks 2026.
 
 ## Try it
 
-Open [asktwice.adityachauhan.dev](https://asktwice.adityachauhan.dev) and plug the red cord in under Rohan's name. [The same check on both phones](https://asktwice.adityachauhan.dev/demo) shows what his mother sees meanwhile. Neither needs an account. Both are replays of a made-up message with the app's real replies: no model runs and nothing is sent.
+Open [asktwice.adityachauhan.dev](https://asktwice.adityachauhan.dev) and plug the red cord in under Rohan's name. [The same check on both phones](https://asktwice.adityachauhan.dev/demo) shows what his mother sees meanwhile. Both open in English, and a switch shows the same scam in Hindi. Neither needs an account. Both are replays of a made-up message with the app's real replies: no model runs and nothing is sent.
 
-[The live demo](https://asktwice.adityachauhan.dev/demo/live) is the real thing, so it asks for your email and a passkey. You play Rohan. Send one of five sample messages as his made-up mother Sunita, or write your own, then answer the email you get and watch what she is told. It takes about two minutes. Sunita is the only part that isn't real: she has no mailbox, so her replies are shown on the page.
+[The live demo](https://asktwice.adityachauhan.dev/demo/live) is the real thing, so it asks for your email and a passkey. You play Rohan. Send a sample message as his made-up mother Sunita, in English or Hindi, or write your own, then answer the email you get and watch what she is told. It takes about two minutes. Sunita is the only part that isn't real: she has no mailbox, so her replies are shown on the page.
 
 ## Status
 
-Working today: someone names their parent and the relatives Ask Twice can ask, makes a passkey, and gets an Agentboxd address for the family. The relatives each join with a passkey of their own, and there's a card to print for the parent in Hindi and English.
+Working today: someone names their parent and the relatives Ask Twice can ask, makes a passkey, and gets an Agentboxd address for the family. The relatives each join with a passkey of their own, and there's a card to print for the parent.
 
 A message forwarded to that address opens a case and gets the "don't pay yet" reply in the same thread. The message, screenshots included, is then read by our own fine-tune of Qwen3.5 4B ([how well it does](docs/eval-report.md)), and the policy engine decides who has to look at it. If it names a relative, they get a link, sign in, see the original message and answer, and the parent is told what they said. After 10 minutes of silence the next contact is asked, and after 20 the parent is told it isn't confirmed. Guardians see every case with a timeline that updates while it's going on. When a message can't be matched to a relative, they can call it a scam, name the person to ask, or close it after a phone call.
 
@@ -64,7 +64,7 @@ The server's hours are planned around a student credit of $100. It turns itself 
 Some decisions worth knowing about. The [threat model](docs/threat-model.md) has the attacks behind them.
 
 - **The model doesn't decide.** The policy engine does. It sends anything contradictory or suspicious to a guardian, and only the person named in a message can confirm it.
-- **Nothing invented is passed on.** The model sometimes completes an address that a screenshot cut off. An amount or destination is kept only if the message really contains it.
+- **Nothing invented is passed on.** The model sometimes completes an address that a screenshot cut off. An amount or destination is kept only if the message really contains it. The model was only taught rupees, so plain code reads which currency a sum is in. If the message doesn't say, neither do we.
 - **Unread is not the same as harmless.** If a photo is too blurred to read, or the attachment is a PDF, the parent is asked to resend it. They are never told that nothing was asked.
 - **A link isn't enough to answer.** It works once, for 20 minutes, and only for the SSOJet account of the person it was sent to. Anyone else gets a 404 that doesn't say what the check is about.
 - **An emailed code isn't enough either.** SSOJet also signs people in with a code sent to their email, and its tokens don't say which method was used. So Ask Twice looks up when the person's passkeys were last used. The passkey has to be the one they joined this family with, its last use has to match the sign-in to within seconds, and each use counts for one session. If two sessions claim the same use, neither can answer.
