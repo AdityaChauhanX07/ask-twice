@@ -21,7 +21,7 @@ jobs:
       IMAGE: ghcr.io/adityachauhanx07/ask-twice-${{ matrix.target }}:${{ github.sha }}
       GITHUB_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$GITHUB_TOKEN"
       - run: >-
           docker build --target ${{ matrix.target }} --tag "$IMAGE"
