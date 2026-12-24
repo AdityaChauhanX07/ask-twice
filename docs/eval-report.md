@@ -116,12 +116,27 @@ Those defaults came to 21 training steps, and the model hardly changed. The win 
 
 Each written message has slots for names, sums and addresses. The rows are those messages filled in, about a third of them drawn as chat screenshots and read back with OCR. All of it is invented.
 
+## Checking the labels
+
+The first labels were drafted with an AI model, following our [labeling guide](../ml/labeling-guide.md). A person then labelled 40 messages again without seeing them: all 19 real screenshots, and 21 of the messages we checked against while building.
+
+| Question | Same answer | Cohen's kappa |
+| --- | --- | --- |
+| Who it says it's from | 40 of 40 | 1.00 |
+| What it asks for | 38 of 40 | 0.93 |
+| Amount | 40 of 40 | – |
+| Where to pay or click | 40 of 40 | – |
+
+Both differences are in real screenshots. One asks for bank details and also gives an account to pay into. The other is a job offer that ends by asking the reader to open Google Maps.
+
+The scores above use the first labels. With the second ones, the real screenshots still come to 95% right decisions and 86% of details. The model alone would then have missed 3 of 14 requests instead of 2 of 13, and our rules would have caught all three.
+
 ## What these numbers don't show
 
 - **There are only 19 real screenshots, and 18 of them are in English.** We planned for at least 80. Hindi and Hinglish are measured on written messages alone.
 - **The unseen messages come from the same source as the training messages.** Real scams will be further from the training data. The unseen set was written after the last training set was built, and neither the models nor the rules were changed because of it. Its style is still familiar.
 - **The other two sets aren't unseen.** We looked at them while fixing rules, and the last fixes came from there. That's why the unseen set leads this report.
-- **Nobody has checked the labels independently yet.**
+- **The unseen messages' labels weren't checked again.** Neither were the parts we didn't ask about, such as urgency and secrecy.
 - **Small sets move easily.** One message is 1.6 points on the unseen set and 5 points on the real one.
 
 ## Run it yourself
