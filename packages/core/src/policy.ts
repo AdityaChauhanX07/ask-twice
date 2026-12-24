@@ -1,6 +1,6 @@
 import { westernDigits } from './claim.ts';
 import type { contactRelationships, Extraction } from './extraction.ts';
-import { turnMarker } from './prompt.ts';
+import { softwareTalk, turnMarker } from './prompt.ts';
 import type { TemplateName } from './templates.ts';
 
 export type Contact = {
@@ -51,7 +51,9 @@ export function decide<C extends Contact>(forwarded: Forwarded<C>): Decision<C> 
   // would get the parent told that nothing was asked.
   if (labelled('spf-fail', 'dmarc-fail')) return review('sender_unverified');
   if (labelled('ai:injection-risk', 'local:injection-risk')) return review('injection');
-  if (turnMarker.test(text) || extraction?.signals.instructions_to_ai) return review('injection');
+  if (turnMarker.test(text) || softwareTalk.test(text) || extraction?.signals.instructions_to_ai) {
+    return review('injection');
+  }
 
   if (text.trim() === '') return { route: 'unreadable', reply: 'resend' };
   if (!extraction) return review('not_extracted');
