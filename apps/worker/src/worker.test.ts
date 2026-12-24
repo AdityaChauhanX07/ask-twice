@@ -483,6 +483,7 @@ describe('acting on a message', () => {
     const { messageId } = await read(claim);
     await route(deps, { messageId });
     const [check] = await database.db.select().from(checks);
+    await database.db.update(cases).set({ state: 'denied', closedBy: check!.memberId });
     const [outbound] = await database.db
       .insert(outboundMessages)
       .values({
