@@ -14,7 +14,7 @@ import {
   relationshipNames,
   UsePasskey,
 } from '../../../ui';
-import { add, remove, resend } from './actions';
+import { add, deleteEverything, remove, resend } from './actions';
 
 export const metadata: Metadata = { title: 'People · Ask Twice' };
 
@@ -120,7 +120,7 @@ export default async function PeoplePage({ params, searchParams }: Props) {
 
       {!canChange && (
         <p className="mt-8 rounded-lg border border-line px-4 py-3">
-          To add or remove anyone,{' '}
+          To add or remove anyone, or delete the family,{' '}
           <a href={loginUrl(path)} className="font-semibold underline">
             sign in again with your passkey
           </a>
@@ -187,6 +187,25 @@ export default async function PeoplePage({ params, searchParams }: Props) {
           )}
         </section>
       ))}
+      {canChange && (
+        <details className="mt-12 border-line border-t pt-6">
+          <summary className="cursor-pointer font-semibold">Delete this family</summary>
+          <p className="mt-2">
+            {family.name} will get no more answers from us. We’ll email the guardians and parents to
+            say so. All messages go right away, and names, addresses and the inbox within a day.
+            This can’t be undone.
+          </p>
+          <form action={deleteEverything.bind(null, id)} className="mt-4 grid gap-4">
+            <label className="flex items-baseline gap-3">
+              <input type="checkbox" required />
+              I’ve told {family.name} to stop forwarding messages
+            </label>
+            <div>
+              <Submit>Delete everything</Submit>
+            </div>
+          </form>
+        </details>
+      )}
     </Page>
   );
 }

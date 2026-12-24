@@ -2,6 +2,7 @@ import {
   letter,
   renderChange,
   renderCheck,
+  renderFarewell,
   renderInvite,
   renderReply,
   renderReview,
@@ -111,6 +112,8 @@ function write(deps: Deps, queued: Queued): Promise<Written> {
     case 'member_removed':
     case 'member_joined':
       return writeChange(deps, queued, queued.outbound.template);
+    case 'family_deleted':
+      return writeFarewell(deps, queued);
     default:
       return writeAboutCase(deps, queued, queued.outbound.template);
   }
@@ -119,9 +122,14 @@ function write(deps: Deps, queued: Queued): Promise<Written> {
 const parents = alias(members, 'parents');
 const claimedMembers = alias(members, 'claimed');
 const closers = alias(members, 'closers');
+const guardians = alias(members, 'guardians');
+const madeBy = sql`'member:' || ${guardians.id} = ${auditEvents.actor}`;
 
-type FamilyTemplate = 'invite' | Parameters<typeof renderChange>[2]['what'];
-type CaseTemplate = Exclude<Queued['outbound']['template'], FamilyTemplate>;
+type ChangeTemplate = Parameters<typeof renderChange>[2]['what'];
+type CaseTemplate = Exclude<
+  Queued['outbound']['template'],
+  ChangeTemplate | 'invite' | 'family_deleted'
+>;
 
 async function writeAboutCase(
   { db, dataKey, appUrl }: Deps,
@@ -209,18 +217,26 @@ async function writeInvite(
 async function writeChange(
   { db }: Deps,
   { outbound, to }: Queued,
-  what: Exclude<FamilyTemplate, 'invite'>,
+  what: ChangeTemplate,
 ): Promise<Written> {
-  const [event] = outbound.auditEventId
-    ? await db.select().from(auditEvents).where(eq(auditEvents.id, outbound.auditEventId))
-    : [];
-  const byId = event?.actor.replace('member:', '');
-  const named = (id: unknown) =>
-    db
-      .select()
-      .from(members)
-      .where(and(eq(members.familyId, to.familyId), eq(members.id, String(id))));
-  const [[by], [member]] = await Promise.all([named(byId), named(event?.details.member)]);
-  if (!by || !member) throw new Error(`${what} email ${outbound.id} has no change to report`);
-  return renderChange(outbound.locale, to.name, { what, by: by.name, member });
+  const [change] = await db
+    .select({ by: guardians.name, member: members })
+    .from(auditEvents)
+    .innerJoin(guardians, madeBy)
+    .innerJoin(members, sql`${members.id}::text = ${auditEvents.details} ->> 'member'`)
+    .where(eq(auditEvents.id, outbound.auditEventId ?? 0));
+  if (!change) throw new Error(`${what} email ${outbound.id} has no change to report`);
+  return renderChange(outbound.locale, to.name, { what, ...change });
+}
+
+async function writeFarewell({ db }: Deps, { outbound, to, family }: Queued): Promise<Written> {
+  const [deletion] = await db
+    .select({ by: guardians.name })
+    .from(auditEvents)
+    .innerJoin(guardians, madeBy)
+    .where(eq(auditEvents.id, outbound.auditEventId ?? 0));
+  if (!deletion)
+    throw new Error(`farewell email ${outbound.id} doesn't say who deleted the family`);
+  const { inboxAddress } = family;
+  return renderFarewell(outbound.locale, to.name, { ...deletion, inboxAddress });
 }
