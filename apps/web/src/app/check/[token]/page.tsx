@@ -1,5 +1,6 @@
 import { rupees } from '@ask-twice/core';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { type CheckAnswer, findCheck, isOpen } from '@/server/checks';
 import { originalMessage } from '@/server/message';
@@ -23,10 +24,12 @@ export default async function CheckPage({ params }: { params: Promise<{ token: s
   const found = await findCheck(token, signIn);
   if (!found) notFound();
 
-  const { check, parent, claimed } = found;
+  const { check, parent, claimed, inDemo } = found;
   const claim = found.case;
   const isThem = claimed.id === check.memberId;
-  if (check.answer) return <Answered answer={check.answer} parent={parent.name} />;
+  if (check.answer) {
+    return <Answered answer={check.answer} parent={parent.name} inDemo={inDemo} />;
+  }
   if (check.expiresAt < new Date() || !isOpen(claim)) {
     return (
       <Page title="This check has closed">
@@ -110,7 +113,15 @@ function AnswerButton({
   );
 }
 
-function Answered({ answer, parent }: { answer: CheckAnswer; parent: string }) {
+function Answered({
+  answer,
+  parent,
+  inDemo,
+}: {
+  answer: CheckAnswer;
+  parent: string;
+  inDemo: boolean;
+}) {
   const [title, next] = {
     yes: ['You said yes', `We’re telling ${parent} that you confirmed it.`],
     no: ['You said no', `We’re telling ${parent} not to pay and not to reply to that number.`],
@@ -119,6 +130,11 @@ function Answered({ answer, parent }: { answer: CheckAnswer; parent: string }) {
   return (
     <Page title={title}>
       <p>{next}</p>
+      {inDemo && (
+        <Link href="/demo" className="mt-6 inline-block font-semibold underline">
+          See what {parent} is told
+        </Link>
+      )}
     </Page>
   );
 }

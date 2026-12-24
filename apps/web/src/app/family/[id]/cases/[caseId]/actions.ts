@@ -10,7 +10,7 @@ export async function decide(familyId: string, caseId: string, form: FormData) {
   const path = `/family/${familyId}/cases/${caseId}`;
   const signIn = await requireSignIn(path);
   if (!signIn.passkeyId) redirect(loginUrl(path));
-  const { guardian } = (await findGuardian(familyId, signIn)) ?? notFound();
+  const { guardian } = (await findGuardian(familyId, signIn, { demo: true })) ?? notFound();
 
   switch (form.get('decision')) {
     case 'scam':

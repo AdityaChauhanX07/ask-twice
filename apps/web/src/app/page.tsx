@@ -13,13 +13,16 @@ export default function Home() {
         Scammers message parents pretending to be their children. A good fake reads exactly like the
         real thing, so we don’t judge the wording. We check with the person it claims to be.
       </p>
-      <p className="mt-8">
+      <p className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
         <Link
           href="/family"
           prefetch={false}
           className="inline-block rounded-lg bg-ink px-5 py-3 font-semibold text-white"
         >
           Set it up for your parent
+        </Link>
+        <Link href="/demo" prefetch={false} className="font-semibold underline">
+          Try it with a made-up family
         </Link>
       </p>
       <p className="mt-4">
