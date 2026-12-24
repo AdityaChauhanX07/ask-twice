@@ -36,8 +36,8 @@ export default async function DemoPage({ searchParams }: Props) {
         You’re Rohan. Sunita is your mother.
       </h1>
       <p className="mt-4 max-w-2xl">
-        Sunita is made up. The rest is real: our model reads the message, the email goes to{' '}
-        <span className="wrap-anywhere">{signIn.email}</span>, and only your passkey can answer it.
+        Sunita is made up. The rest is real: our model reads the message, we email you at{' '}
+        <span className="wrap-anywhere">{signIn.email}</span>, and only your passkey can answer.
       </p>
       {problems[problem] && <Problem>{problems[problem]}</Problem>}
       {run && <Run run={run} />}
@@ -153,7 +153,7 @@ function Inbox({
   email,
   settled,
 }: {
-  email: { subject: string; url: string; answered: boolean } | null;
+  email: NonNullable<Awaited<ReturnType<typeof latestRun>>>['email'];
   settled: boolean;
 }) {
   if (!email) {
@@ -182,7 +182,8 @@ function Inbox({
             Open it
           </a>
           <p className="mt-3 text-base text-muted">
-            It’s in your real inbox too, or in the spam folder.
+            {email.mailed && 'It’s in your real inbox too, or in the spam folder.'}
+            {email.pageOnly && 'We only send the first few for real, so you won’t find this one.'}
           </p>
         </>
       )}

@@ -100,6 +100,8 @@ test('a visitor sends a scam as Sunita, answers as Rohan and sees what she is to
     subject: 'Did you send this to Sunita?',
     url: `/check/${token}`,
     answered: false,
+    mailed: false,
+    pageOnly: false,
   });
 
   await answerCheck(token, priya, 'no');

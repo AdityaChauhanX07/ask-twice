@@ -18,7 +18,7 @@ import {
   messages,
   outboundMessages,
 } from '@ask-twice/db';
-import { and, asc, eq, ne } from 'drizzle-orm';
+import { and, asc, count, eq, gt, isNotNull, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { Deps } from './deps.ts';
 
@@ -43,9 +43,7 @@ export async function send(deps: Deps, { outboundId }: Jobs['send']) {
   if (!queued || queued.outbound.status === 'sent') return;
 
   const { outbound, to, family } = queued;
-  // The parent in a demo family is made up. The demo page shows what we would have told them.
-  const madeUp = family.isSandbox && to.role === 'parent';
-  const providerMessageId = madeUp ? null : await deliver(deps, queued);
+  const providerMessageId = (await staysOnPage(deps, queued)) ? null : await deliver(deps, queued);
 
   await db.transaction(async (tx) => {
     await tx
@@ -60,6 +58,38 @@ export async function send(deps: Deps, { outboundId }: Jobs['send']) {
       details: { template: outbound.template, to: to.id },
     });
   });
+}
+
+// Agentboxd's free plan sends 100 emails a day. The rest are for real families.
+const maxDemoEmails = { perVisitor: 3, perDay: 60 };
+
+/** The demo page shows a demo family's emails, so not all of them have to be sent. */
+async function staysOnPage({ db }: Deps, { family, to }: Queued) {
+  if (!family.isSandbox) return false;
+  // The parent is made up.
+  if (to.role === 'parent') return true;
+  const yesterday = new Date(Date.now() - 24 * 60 * 60_000);
+  const [sent] = await db
+    .select({
+      today: count(),
+      toVisitor: sql<number>`count(*) filter (where ${members.familyId} = ${family.id})`.mapWith(
+        Number,
+      ),
+    })
+    .from(outboundMessages)
+    .innerJoin(members, eq(members.id, outboundMessages.memberId))
+    .innerJoin(families, eq(families.id, members.familyId))
+    .where(
+      and(
+        families.isSandbox,
+        isNotNull(outboundMessages.providerMessageId),
+        gt(outboundMessages.sentAt, yesterday),
+      ),
+    );
+  return (
+    sent !== undefined &&
+    (sent.toVisitor >= maxDemoEmails.perVisitor || sent.today >= maxDemoEmails.perDay)
+  );
 }
 
 async function deliver(deps: Deps, queued: Queued): Promise<string> {
