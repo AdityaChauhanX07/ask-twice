@@ -2,6 +2,10 @@
   "name": "@ask-twice/worker",
   "private": true,
   "type": "module",
+  "exports": {
+    "./model": "./src/model.ts",
+    "./ocr": "./src/ocr.ts"
+  },
   "scripts": {
     "dev": "node --watch --env-file-if-exists=../../.env src/index.ts",
     "start": "node src/index.ts",

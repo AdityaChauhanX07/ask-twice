@@ -49,6 +49,7 @@ The server's hours are planned around a student credit of $100. It turns itself 
 | `apps/worker` | Background jobs: `ingest` opens the case, `extract` reads the message, `route` acts on the policy's decision, `send` delivers replies, `reconcile` finds mail the webhook missed |
 | `packages/core` | The model's output schema, the policy engine and every message template |
 | `packages/db` | Schema, migrations, job queues, encryption and the audit log |
+| `ml` | Training our own model: the [labeling guide](ml/labeling-guide.md), the messages it learns from, and the scripts that build the dataset and score a model on it |
 | `infra` | The containers, and the scripts that create the server and deploy to it |
 
 Some decisions worth knowing about:
