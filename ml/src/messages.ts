@@ -17,7 +17,7 @@ export type Message = Omit<z.infer<typeof columns>, 'signals'> & {
   signals: Extraction['signals'];
 };
 
-export type Split = 'train' | 'validation' | 'adversarial';
+export type Split = 'train' | 'validation' | 'adversarial' | 'final';
 
 /**
  * Reads messages/<split>.txt. Each "# case/family" line is followed by its messages:

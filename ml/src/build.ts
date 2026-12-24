@@ -87,11 +87,11 @@ mkdirSync(new URL('../data', import.meta.url), { recursive: true });
 const taken = new Set<string>();
 save('validation', await drawRows('validation', 300, 1_000_000, taken));
 save('train', await drawRows('train', Number(process.argv[2] ?? 3_000), 0, taken));
-save(
-  'adversarial',
-  readMessages('adversarial').map((message, i) => ({
+for (const split of ['adversarial', 'final'] as const) {
+  const rows = readMessages(split).map((message, i) => ({
     ...fill(message, seeded(2_000_000 + i), true),
     family: message.family,
-    source: 'typed',
-  })),
-);
+    source: 'typed' as const,
+  }));
+  save(split, rows);
+}

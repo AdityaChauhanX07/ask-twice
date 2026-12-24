@@ -5,7 +5,7 @@ import { type Message, readMessages, type Split } from './messages.ts';
 import { garbled, lowercase, retype } from './noise.ts';
 import { seeded } from './random.ts';
 
-const splits: Split[] = ['train', 'validation', 'adversarial'];
+const splits: Split[] = ['train', 'validation', 'adversarial', 'final'];
 const all = splits.flatMap(readMessages);
 
 function message(row: Partial<Message>): Message {
