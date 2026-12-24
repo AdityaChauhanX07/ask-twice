@@ -10,7 +10,8 @@ services:
       - 443:443
       - 443:443/udp
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # The directory, because a deploy replaces the file and Caddy would keep reading the old one.
+      - ./caddy:/etc/caddy:ro
       - caddy:/data
 
   web:

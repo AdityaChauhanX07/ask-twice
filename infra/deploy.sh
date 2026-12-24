@@ -39,5 +39,6 @@ trap 'docker logout ghcr.io' EXIT
 compose --profile migrate pull --quiet
 compose run --rm migrate
 compose up --detach --remove-orphans --wait --wait-timeout 1200
+compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
 docker image prune --all --force >/dev/null
 compose ps
