@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { latestCases } from '@/server/cases';
 import { claimOf, statusOf } from '@/server/timeline';
-import { Clock, Day } from '../../ui';
+import { Clock, Day } from '../../time';
 
 type Row = Awaited<ReturnType<typeof latestCases>>[number];
 

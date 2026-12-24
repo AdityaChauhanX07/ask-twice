@@ -48,7 +48,8 @@ export async function Details({ found, history }: Props) {
         <Timeline entries={history.entries} />
         {history.intact ? (
           <p className="mt-4">
-            Indian time. Every line carries a fingerprint of the one before it, and they all match.
+            Your local time. Every line carries a fingerprint of the one before it, and they all
+            match.
           </p>
         ) : (
           <Problem>A line in this family’s log was changed after it was written.</Problem>

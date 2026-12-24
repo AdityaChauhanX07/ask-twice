@@ -1,5 +1,5 @@
 import type { historyOf } from '@/server/cases';
-import { Clock } from './ui';
+import { Clock } from './time';
 
 type Entries = Awaited<ReturnType<typeof historyOf>>['entries'];
 

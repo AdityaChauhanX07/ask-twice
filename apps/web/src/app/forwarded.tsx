@@ -1,5 +1,5 @@
 import type { originalMessage } from '@/server/message';
-import { Day } from './ui';
+import { Day } from './time';
 
 type Props = {
   parent: string;

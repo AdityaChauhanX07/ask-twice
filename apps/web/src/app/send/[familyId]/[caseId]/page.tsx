@@ -7,7 +7,7 @@ import { button } from '../../../button';
 import { replyLooks } from '../../../looks';
 import { Refresh } from '../../../refresh';
 import { Screen, ScreenTitle } from '../../../screen';
-import { Clock, Day } from '../../../ui';
+import { Clock, Day } from '../../../time';
 import { pageText } from '../../text';
 
 export const metadata: Metadata = { title: 'Our answer · Ask Twice' };

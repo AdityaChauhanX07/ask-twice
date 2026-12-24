@@ -1,8 +1,8 @@
-import type { Locale } from '@ask-twice/core';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { loginUrl } from '@/server/sign-in';
 import { button } from './button';
+import { control } from './control';
 import { Footer, Header, SiteMenu } from './frame';
 import { relationshipNames } from './relationships';
 
@@ -96,9 +96,6 @@ export function SignOut({ label = 'Sign out' }: { label?: string }) {
   );
 }
 
-export const control =
-  'mt-1.5 min-h-12 w-full rounded-lg border-2 border-ink bg-paper px-3.5 py-2.5 font-normal';
-
 export function Field({
   label,
   name,
@@ -163,22 +160,3 @@ export function Problem({ children }: { children: ReactNode }) {
     </p>
   );
 }
-
-type TimeProps = { at: Date; locale?: Locale };
-
-const inIndia = (at: Date, locale: Locale, options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat(`${locale}-IN`, { timeZone: 'Asia/Kolkata', ...options }).format(at);
-
-export const Clock = ({ at, locale = 'en' }: TimeProps) => (
-  <time dateTime={at.toISOString()} className="tabular-nums">
-    {inIndia(at, locale, { hour: 'numeric', minute: '2-digit' })}
-  </time>
-);
-
-export const Day = ({ at, locale = 'en', short }: TimeProps & { short?: boolean }) => (
-  <time dateTime={at.toISOString()}>
-    {short
-      ? inIndia(at, locale, { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '')
-      : inIndia(at, locale, { day: 'numeric', month: 'long' })}
-  </time>
-);

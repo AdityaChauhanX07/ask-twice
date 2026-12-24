@@ -2,7 +2,7 @@ import { contactsToAsk, type findCase } from '@/server/cases';
 import { claimOf } from '@/server/timeline';
 import { button } from '../../button';
 import { Submit } from '../../submit';
-import { Clock } from '../../ui';
+import { Clock } from '../../time';
 import { decide } from './cases/[caseId]/actions';
 
 type Case = NonNullable<Awaited<ReturnType<typeof findCase>>>;
