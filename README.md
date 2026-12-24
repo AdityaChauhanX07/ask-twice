@@ -52,13 +52,13 @@ The server's hours are planned around a student credit of $100. It turns itself 
 | Path | What it does |
 | --- | --- |
 | `apps/web` | Next.js. Verifies Agentboxd's signed webhook and queues the message |
-| `apps/worker` | Background jobs: `ingest` opens the case, `extract` reads the message, `route` acts on the policy's decision, `send` delivers replies, `reconcile` finds mail the webhook missed, `purge` deletes messages after 7 days and demo families after one |
+| `apps/worker` | Background jobs: `ingest` opens the case, `extract` reads the message, `route` acts on the policy's decision, `send` delivers replies, `reconcile` finds mail the webhook missed, `purge` deletes messages after 7 days, and demo families after one |
 | `packages/core` | The model's output schema, the policy engine and every message template |
 | `packages/db` | Schema, migrations, job queues, encryption and the audit log |
 | `ml` | Training our own model: the [labeling guide](ml/labeling-guide.md), the messages it learns from, and the scripts that build the dataset, train on Adaption and score a model |
 | `infra` | The containers, and the scripts that create the server and deploy to it |
 
-Some decisions worth knowing about:
+Some decisions worth knowing about. The [threat model](docs/threat-model.md) has the attacks behind them.
 
 - **The model doesn't decide.** The policy engine does. It sends anything contradictory or suspicious to a guardian, and only the person named in a message can confirm it.
 - **Nothing invented is passed on.** The model sometimes completes an address that a screenshot cut off. An amount or destination is kept only if the message really contains it.
@@ -68,8 +68,9 @@ Some decisions worth knowing about:
 - **Nobody joins or leaves quietly.** Only a guardian can change a family, within 10 minutes of signing in with their passkey. Every guardian and parent gets an email when someone is added or removed. When someone joins, the guardians are asked to call them, because whoever has their mailbox could have accepted the invite.
 - **Replies are fixed templates.** Neither the model nor the forwarded message can put words in a reply to a parent.
 - **Message text is encrypted** with AES-256-GCM under a key kept outside the database. Job payloads and logs hold ids only.
-- **Messages don't stay.** Text, pictures and what we read off them are deleted after 7 days. The claim (who, how much, where to) and the case's timeline stay. The API key can't delete mail, so a leaked one can't either. Agentboxd's own retention setting takes care of its copies.
+- **Messages don't stay.** Text, pictures and what we read off them are deleted after 7 days. The claim (who, how much, where to) and the case's timeline stay. The API key can't delete mail, so a leaked one can't either. Agentboxd's own retention setting takes care of its copies. A guardian can delete the whole family at any time, and the parents are told, so that nobody relies on an address that no longer answers.
 - **The audit log is append-only.** Events are hash-chained per family, and the role the app connects as has no `UPDATE` or `DELETE` on the table. A case's timeline is that log in plain words, and the page checks the chain each time it's shown.
+- **Pages run only our own scripts.** A nonce that changes with every request is the only way to run one, so script smuggled into a message does nothing.
 - **Strangers get no answer.** Only a parent's registered address opens a case, and replies go to that address even if the message sets a different `Reply-To`.
 
 ## License
