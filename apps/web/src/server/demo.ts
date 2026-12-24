@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { type ReplyTemplate, renderCheck, renderReply, renderReview } from '@ask-twice/core';
+import {
+  type Locale,
+  type ReplyTemplate,
+  renderCheck,
+  renderReply,
+  renderReview,
+} from '@ask-twice/core';
 import {
   audit,
   checks,
@@ -36,7 +42,7 @@ async function findSunita({ sub, passkeyId }: SignIn) {
   return found?.sunita ?? null;
 }
 
-async function inventSunita({ sub, email, passkeyId }: SignIn) {
+async function inventSunita({ sub, email, passkeyId }: SignIn, locale: Locale) {
   const inbox = await createInbox('demo', 'Sunita demo');
   if (!inbox) return null;
   const { db } = await database();
@@ -60,7 +66,7 @@ async function inventSunita({ sub, email, passkeyId }: SignIn) {
           role: 'parent',
           name: 'Sunita',
           email: 'sunita@example.com',
-          locale: 'hi',
+          locale,
           status: 'active',
         },
         { ...rohan, role: 'guardian' },
@@ -72,11 +78,23 @@ async function inventSunita({ sub, email, passkeyId }: SignIn) {
   });
 }
 
-/** Sends a message as the visitor's made-up mother. Returns the reason if we can't take it. */
-export async function sendAsSunita(signIn: SignIn, text: string, pictures: Buffer[]) {
+/**
+ * Sends a message as the visitor's made-up mother, who reads what they last chose. Returns the reason
+ * if we can't take it.
+ */
+export async function sendAsSunita(
+  signIn: SignIn,
+  locale: Locale,
+  text: string,
+  pictures: Buffer[],
+) {
   if (!signIn.passkeyId) throw new Error('The demo needs a passkey');
-  const sunita = (await findSunita(signIn)) ?? (await inventSunita(signIn));
+  const sunita = (await findSunita(signIn)) ?? (await inventSunita(signIn, locale));
   if (!sunita) return { problem: 'no_inboxes' };
+  if (sunita.locale !== locale) {
+    const { db } = await database();
+    await db.update(members).set({ locale }).where(eq(members.id, sunita.id));
+  }
   return sendMessage(sunita, text, pictures);
 }
 
@@ -100,7 +118,8 @@ export async function latestRun(signIn: SignIn) {
     waiting: latest.waiting,
     template: latest.template,
     spokenTo: latest.spokenTo,
-    replies: { hi: latest.reply, en: inEnglish(latest.template, found) },
+    reply: latest.reply,
+    inEnglish: inEnglish(latest.template, found),
   };
 }
 

@@ -87,7 +87,7 @@ export function Footer() {
   return (
     <footer className="mx-4 mt-auto flex flex-wrap items-baseline gap-x-7 gap-y-2 border-line border-t py-6 text-base text-muted md:mx-14 print:hidden">
       <Link href="/send" prefetch={false} className="text-ink underline underline-offset-5">
-        <span lang="hi">जांच के लिए संदेश भेजिए</span>
+        Send us a message to check <span lang="hi">(संदेश की जांच)</span>
       </Link>
       {[
         ['/demo', 'How it works'],

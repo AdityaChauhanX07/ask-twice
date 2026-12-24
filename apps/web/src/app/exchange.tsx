@@ -1,12 +1,14 @@
 'use client';
 
+import type { Locale } from '@ask-twice/core';
 import Link from 'next/link';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Board } from './board/board';
 import { BoardPicture } from './board/picture';
 import { type BoardState, calls, sharmas } from './board/state';
 import { button } from './button';
-import { sample } from './sample';
+import { Editions } from './editions';
+import { samples } from './sample';
 
 type Step = 'start' | 'priya' | 'arun' | 'ask' | 'ringing' | 'no' | 'yes' | 'nobody';
 
@@ -21,10 +23,10 @@ const wrongPerson = (who: string, jack: number): BoardState => ({
   cordTo: jack,
 });
 
-function boardAt(step: Step, minute: number): BoardState {
+function boardAt(step: Step, minute: number, sum: string): BoardState {
   switch (step) {
     case 'start':
-      return calls.waiting('4:02 pm');
+      return calls.waiting('4:02 pm', sum);
     case 'priya':
       return wrongPerson('Priya', 1);
     case 'arun':
@@ -38,7 +40,7 @@ function boardAt(step: Step, minute: number): BoardState {
     case 'no':
       return calls.no('4:08 pm');
     case 'yes':
-      return calls.yes('4:08 pm');
+      return calls.yes('4:08 pm', sum);
     case 'nobody':
       return calls.nobody('4:23 pm');
   }
@@ -46,11 +48,13 @@ function boardAt(step: Step, minute: number): BoardState {
 
 /** The home page's demo: move the cord to the right person, then answer as that person. */
 export function Exchange() {
+  const [locale, setLocale] = useState<Locale>('en');
   const [step, setStep] = useState<Step>('start');
   const [minute, setMinute] = useState(asksAt);
   const text = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
-  const board = useMemo(() => boardAt(step, minute), [step, minute]);
+  const sample = samples[locale];
+  const board = useMemo(() => boardAt(step, minute, sample.onDisplay), [step, minute, sample]);
   const isOver = step === 'no' || step === 'yes' || step === 'nobody';
 
   function go(next: Step) {
@@ -92,7 +96,7 @@ export function Exchange() {
   const says: Record<Step, { title: ReactNode; text: ReactNode; actions?: ReactNode }> = {
     start: {
       title: 'Put her through to the real Rohan.',
-      text: 'A new number says it’s Sunita’s son and wants ₹20,000. Take the red cord and plug it in under Rohan’s name.',
+      text: `A new number says it’s Sunita’s son and wants ${sample.money}. Take the red cord and plug it in under Rohan’s name.`,
       actions: connect,
     },
     priya: {
@@ -109,9 +113,10 @@ export function Exchange() {
       title: 'You’re Rohan now. Did you send this?',
       text: (
         <>
-          <span lang="hi-Latn" className="block font-medium text-ink">
+          <span lang={sample.lang} className="block font-medium text-ink">
             {sample.text}
           </span>
+          {sample.meaning && <span className="mt-1 block text-base">{sample.meaning}</span>}
           <span className="mt-1.5 block text-base">
             For real, he signs in with his passkey before he sees it.
           </span>
@@ -142,7 +147,7 @@ export function Exchange() {
           <br /> It wasn’t him.
         </>
       ),
-      text: 'Sunita is told not to pay and not to reply to that number. She keeps her ₹20,000.',
+      text: `Sunita is told not to pay and not to reply to that number. She keeps her ${sample.money}.`,
       actions: next,
     },
     yes: {
@@ -162,7 +167,8 @@ export function Exchange() {
     <>
       <Board
         state={board}
-        plates={sharmas}
+        plates={sharmas[locale]}
+        locale={locale}
         view={isOver ? 'answered' : 'home'}
         below={text}
         hint={step === 'start'}
@@ -188,22 +194,23 @@ export function Exchange() {
         <BoardPicture className="mx-auto max-md:px-4 md:w-[min(78.5%,(100svh-290px)*2.047)]" />
       </div>
       <div className="pointer-events-none relative mx-4 flex items-end gap-10 pb-3 text-base text-muted md:mx-14 md:pb-4.5">
+        <div className={step === 'start' ? '' : 'invisible max-md:hidden'}>
+          <Editions shown={locale} show={setLocale} />
+        </div>
         <p
-          className={`mr-auto max-w-112 max-lg:hidden [@media(max-height:719px)]:hidden ${isOver ? 'invisible' : ''}`}
+          className={`max-w-112 max-lg:hidden [@media(max-height:719px)]:hidden ${isOver ? 'invisible' : ''}`}
         >
-          A trunk call operator could put you through to one particular person, not just a number.
-          Ask Twice does that for messages.
+          Telephone operators could put you through to one particular person, not just a number. Ask
+          Twice does that for messages.
         </p>
-        <p
-          className={`max-md:mr-auto lg:ml-auto ${isOver ? 'invisible' : ''} ${step === 'start' ? 'max-md:[@media(max-height:760px)]:invisible' : 'max-md:invisible'}`}
-        >
+        <p className={`ml-auto max-md:hidden ${isOver ? 'invisible' : ''}`}>
           Sunita and Rohan are made up. The scam isn’t.
         </p>
         {step !== 'start' && (
           <button
             type="button"
             onClick={() => go('start')}
-            className="pointer-events-auto -my-1.5 cursor-pointer whitespace-nowrap rounded-full bg-ground px-4 py-1.5 text-ink underline underline-offset-5"
+            className="pointer-events-auto max-md:ml-auto -my-1.5 cursor-pointer whitespace-nowrap rounded-full bg-ground px-4 py-1.5 text-ink underline underline-offset-5"
           >
             Start over
           </button>

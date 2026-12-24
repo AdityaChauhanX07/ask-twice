@@ -1,3 +1,4 @@
+import type { Locale } from '@ask-twice/core';
 import {
   DirectionalLight,
   type Material,
@@ -55,7 +56,7 @@ export function createBoard(canvas: HTMLCanvasElement, { fonts, view, onPlug }: 
   const scene = new Scene();
   const camera = new PerspectiveCamera(24, 1, 0.5, 200);
   light(scene, renderer);
-  const { unit, stand, display, plates, lamps, press } = buildUnit(fonts);
+  const { unit, stand, display, plates, lamps, holdLabel, press } = buildUnit(fonts);
   scene.add(unit, stand);
 
   const intoJack = unit.quaternion
@@ -344,6 +345,11 @@ export function createBoard(canvas: HTMLCanvasElement, { fonts, view, onPlug }: 
     },
     name(people: Plate[]) {
       for (const [i, plate] of plates.entries()) plate.draw(people[i] ?? null);
+      wake();
+    },
+    /** Sets the language of the key that puts a parent on hold. */
+    speak(locale: Locale) {
+      holdLabel.draw(locale);
       wake();
     },
     look(next: ViewName) {

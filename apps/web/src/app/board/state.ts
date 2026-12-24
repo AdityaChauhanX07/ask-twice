@@ -1,3 +1,5 @@
+import type { Locale } from '@ask-twice/core';
+
 export type Lamp = 'off' | 'soft' | 'on' | 'blink';
 
 export type BoardState = {
@@ -19,8 +21,8 @@ export const calls = {
     onHold: false,
     cordTo: null,
   }),
-  waiting: (time) => ({
-    display: ['says it’s Rohan', 'wants 20,000', `new number   ${time}`],
+  waiting: (time, sum) => ({
+    display: ['says it’s Rohan', `wants ${sum}`, `new number   ${time}`],
     lamps: ['soft', 'off', 'off'],
     onHold: true,
     cordTo: null,
@@ -43,8 +45,8 @@ export const calls = {
     onHold: true,
     cordTo: 0,
   }),
-  yes: (time) => ({
-    display: ['Rohan says yes', 'check 20,000', `passkey used  ${time}`],
+  yes: (time, sum) => ({
+    display: ['Rohan says yes', `check ${sum}`, `passkey used  ${time}`],
     lamps: ['on', 'off', 'off'],
     onHold: false,
     cordTo: 0,
@@ -61,10 +63,17 @@ export const calls = {
     onHold: true,
     cordTo: 0,
   }),
-} satisfies Record<string, (time: string) => BoardState>;
+} satisfies Record<string, (time: string, sum: string) => BoardState>;
 
-export const sharmas: Plate[] = [
-  { name: 'रोहन', about: 'Rohan, son', joined: true },
-  { name: 'प्रिया', about: 'Priya, daughter', joined: true },
-  { name: 'अरुण', about: 'Arun, brother', joined: true },
-];
+export const sharmas: Record<Locale, Plate[]> = {
+  en: [
+    { name: 'Rohan', about: 'son', joined: true },
+    { name: 'Priya', about: 'daughter', joined: true },
+    { name: 'Arun', about: 'brother', joined: true },
+  ],
+  hi: [
+    { name: 'रोहन', about: 'Rohan, son', joined: true },
+    { name: 'प्रिया', about: 'Priya, daughter', joined: true },
+    { name: 'अरुण', about: 'Arun, brother', joined: true },
+  ],
+};

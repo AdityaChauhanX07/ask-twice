@@ -1,5 +1,6 @@
 'use client';
 
+import type { Locale } from '@ask-twice/core';
 import Link from 'next/link';
 import { type FormEvent, type ReactNode, useId, useMemo, useState, useTransition } from 'react';
 import type { NewFamily } from '@/server/forms';
@@ -10,7 +11,7 @@ import { relationshipNames } from '../../relationships';
 import { useMedia } from '../../use-media';
 import { keep } from './actions';
 
-type Person = { name: string; relationship: string; email: string; locale: string };
+type Person = { name: string; relationship: string; email: string; locale: Locale };
 
 const nobody: Person = { name: '', relationship: '', email: '', locale: 'en' };
 const maxOthers = 2;
@@ -22,10 +23,16 @@ type Props = {
   email: string | null;
   problems: Problems;
   problem: string;
+  /** What the parent probably reads, going by this visitor's browser. */
+  likelyLocale: Locale;
 };
 
-export function Setup({ draft, email, problems, problem: before }: Props) {
-  const [parent, setParent] = useState<Person>({ ...nobody, locale: 'hi', ...draft?.parent });
+export function Setup({ draft, email, problems, problem: before, likelyLocale }: Props) {
+  const [parent, setParent] = useState<Person>({
+    ...nobody,
+    locale: likelyLocale,
+    ...draft?.parent,
+  });
   const [you, setYou] = useState<Person>({ ...nobody, ...draft?.guardian });
   const [others, setOthers] = useState<Person[]>(draft?.contacts ?? []);
   const [problem, setProblem] = useState(before);
@@ -147,7 +154,7 @@ export function Setup({ draft, email, problems, problem: before }: Props) {
       </form>
       <div className="relative max-lg:hidden">
         <div className="sticky top-0 h-svh">
-          {hasBoard && <Board state={board} plates={plates} view="beside" />}
+          {hasBoard && <Board state={board} plates={plates} locale={parent.locale} view="beside" />}
         </div>
       </div>
     </div>
@@ -232,7 +239,7 @@ function Languages({ person, change, isWide }: FieldProps & { isWide?: boolean }
     <select
       aria-label="Language for our emails"
       value={person.locale}
-      onChange={({ target }) => change({ ...person, locale: target.value })}
+      onChange={({ target }) => change({ ...person, locale: target.value as Locale })}
       className={`${cell} dropdown border-line pr-9 ${isWide ? 'col-span-2 border-t' : 'border-l'}`}
     >
       <option value="hi">Emails in Hindi</option>

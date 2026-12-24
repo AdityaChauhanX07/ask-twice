@@ -35,6 +35,9 @@ export default function Home() {
               See it on both phones
             </Link>
           </p>
+          <p className="text-base text-muted md:hidden">
+            Sunita and Rohan are made up. The scam isn’t.
+          </p>
         </div>
       </section>
       <Footer />

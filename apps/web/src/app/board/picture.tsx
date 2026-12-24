@@ -9,7 +9,7 @@ export function BoardPicture({ className = '' }: { className?: string }) {
       src="/pictures/board.webp"
       alt=""
       width={1697}
-      height={855}
+      height={865}
       className={`transition-opacity duration-700 group-has-data-ready:opacity-0 ${className}`}
     />
   );

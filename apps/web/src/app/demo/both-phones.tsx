@@ -1,16 +1,19 @@
 'use client';
 
+import type { Locale } from '@ask-twice/core';
 import Link from 'next/link';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Board } from '../board/board';
 import { type BoardState, calls, sharmas } from '../board/state';
 import { button } from '../button';
+import { Editions } from '../editions';
 import { Mark } from '../frame';
-import { sample } from '../sample';
+import { type Sample, samples } from '../sample';
+import { pageText } from '../send/text';
 import { useMedia } from '../use-media';
 import { Phone, type PhoneLook, PhoneTitle } from './phone';
 
-type Reply = Record<'hi' | 'en', { subject: string; text: string }>;
+type Reply = Record<Locale, { subject: string; text: string }>;
 export type Replies = Record<'hold' | 'no' | 'yes' | 'nobody', Reply>;
 
 type Step = 'send' | 'held' | 'note' | 'passkey' | 'ask' | 'no' | 'yes' | 'notSure' | 'nobody';
@@ -59,7 +62,7 @@ const tales: Record<Step, [title: string, text: string]> = {
   ],
 };
 
-function boardAt(step: Step, minute: number): BoardState {
+function boardAt(step: Step, minute: number, sum: string): BoardState {
   const time = `4:${String(minute).padStart(2, '0')} pm`;
   switch (step) {
     case 'send':
@@ -68,21 +71,23 @@ function boardAt(step: Step, minute: number): BoardState {
     case 'yes':
     case 'notSure':
     case 'nobody':
-      return calls[step](time);
+      return calls[step](time, sum);
     default:
       return minute < sentAt + 10 ? calls.asking(time) : calls.askingPriyaToo(time);
   }
 }
 
 /** One made-up check from both sides, played by the visitor. Nothing here talks to the server. */
-export function BothPhones({ replies }: { replies: Replies }) {
+export function BothPhones({ replies }: { replies: Record<Locale, Replies> }) {
+  const [locale, setLocale] = useState<Locale>('en');
   const [step, setStep] = useState<Step>('send');
   const [minute, setMinute] = useState(sentAt - 1);
   // Her phone changes a moment after he has answered.
   const [told, setTold] = useState<keyof Replies | null>(null);
   const [picked, setPicked] = useState<'hers' | 'his' | null>(null);
   const isWide = useMedia('(min-width: 70rem)');
-  const board = useMemo(() => boardAt(step, minute), [step, minute]);
+  const { onDisplay } = samples[locale];
+  const board = useMemo(() => boardAt(step, minute, onDisplay), [step, minute, onDisplay]);
 
   function go(next: Step) {
     setStep(next);
@@ -128,7 +133,9 @@ export function BothPhones({ replies }: { replies: Replies }) {
 
   return (
     <>
-      {isWide && <Board state={board} plates={sharmas} view="betweenPhones" />}
+      {isWide && (
+        <Board state={board} plates={sharmas[locale]} locale={locale} view="betweenPhones" />
+      )}
       <div className="relative mx-4 grid gap-x-7 gap-y-5 max-md:justify-items-center md:mx-14 md:grid-cols-[1fr_300px_300px_1fr] board:grid-cols-[300px_minmax(0,1fr)_300px]">
         <div
           aria-live="polite"
@@ -136,6 +143,11 @@ export function BothPhones({ replies }: { replies: Replies }) {
         >
           <h1 className="title board:text-[clamp(1.75rem,min(3vw,5.6svh),2.75rem)]">{title}</h1>
           <p className="mx-auto mt-3 max-w-lg text-muted">{text}</p>
+          {step === 'send' && (
+            <div className="mt-4 flex justify-center">
+              <Editions shown={locale} show={setLocale} />
+            </div>
+          )}
           {['no', 'yes', 'nobody'].includes(step) && (
             <p className="mt-4 flex flex-wrap justify-center gap-2.5">
               <button type="button" className={button.main} onClick={askAgain}>
@@ -168,7 +180,8 @@ export function BothPhones({ replies }: { replies: Replies }) {
           <HerPhone
             time={time}
             told={step === 'send' ? null : (told ?? 'hold')}
-            replies={replies}
+            replies={replies[locale]}
+            locale={locale}
             minutesLeft={givesUpAt - minute}
             send={() => {
               setMinute(sentAt);
@@ -179,7 +192,7 @@ export function BothPhones({ replies }: { replies: Replies }) {
         <div
           className={`md:col-start-3 board:row-start-1 ${shown === 'his' ? '' : 'max-md:hidden'}`}
         >
-          <HisPhone time={time} step={step} go={go} />
+          <HisPhone time={time} step={step} locale={locale} go={go} />
           {step !== 'send' && (
             <p className="mt-2 text-right">
               <button type="button" className={`${button.link} text-base`} onClick={restart}>
@@ -200,25 +213,34 @@ const looks: Record<keyof Replies, PhoneLook> = {
   nobody: 'stop',
 };
 
+const newNumber: Record<Locale, string> = { en: 'New number, 4:02', hi: 'नया नंबर, 4:02' };
+const waitsFor: Record<Locale, (minutes: number) => string> = {
+  en: (minutes) => `An answer within ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`,
+  hi: (minutes) => `${minutes} मिनट के अंदर जवाब मिलेगा`,
+};
+
 type HerPhoneProps = {
   time: string;
   /** What she was last told, or null if she hasn't sent the message yet. */
   told: keyof Replies | null;
   replies: Replies;
+  locale: Locale;
   minutesLeft: number;
   send: () => void;
 };
 
-function HerPhone({ time, told, replies, minutesLeft, send }: HerPhoneProps) {
+function HerPhone({ time, told, replies, locale, minutesLeft, send }: HerPhoneProps) {
+  const sample = samples[locale];
+  const text = pageText[locale];
   if (!told) {
     return (
       <>
-        <Phone owner="Sunita" time={time} look="plain" lang="hi">
-          <PhoneTitle>जांच के लिए संदेश भेजिए</PhoneTitle>
+        <Phone owner="Sunita" time={time} look="plain" lang={locale}>
+          <PhoneTitle>{text.title}</PhoneTitle>
           <div className="my-4 rounded-lg bg-[#e2dfd5] px-3 pt-2.5 pb-3.5 text-base">
-            <span className="text-muted text-sm">नया नंबर, 4:02</span>
+            <span className="text-muted text-sm">{newNumber[locale]}</span>
             <p
-              lang="hi-Latn"
+              lang={sample.lang}
               className="wrap-anywhere mt-2 mr-5 rounded-xl rounded-tl-sm bg-white px-3 py-2"
             >
               {sample.text}
@@ -231,24 +253,29 @@ function HerPhone({ time, told, replies, minutesLeft, send }: HerPhoneProps) {
             onClick={send}
             className={`${button.main} mt-auto min-h-15 text-xl`}
           >
-            हमें भेजिए
+            {text.send}
           </button>
-          <p className="mt-3 text-muted text-sm">7 दिन बाद हम संदेश और स्क्रीनशॉट मिटा देते हैं।</p>
+          <p className="mt-3 text-muted text-sm">{text.deletion}</p>
         </Phone>
-        <Caption>Send us a message to check. The button says “Send it to us”.</Caption>
+        {locale !== 'en' && (
+          <Caption>
+            {sample.meaning} The button says “{pageText.en.send}”.
+          </Caption>
+        )}
       </>
     );
   }
 
-  const { hi, en } = replies[told];
+  const { [locale]: reply, en } = replies[told];
+  const minutes = Math.max(1, minutesLeft);
   return (
     <>
-      <Phone owner="Sunita" time={time} look={looks[told]} lang="hi">
-        <PhoneTitle large={told !== 'yes'}>{hi.subject}</PhoneTitle>
-        <p className="wrap-anywhere mt-3">{hi.text}</p>
+      <Phone owner="Sunita" time={time} look={looks[told]} lang={locale}>
+        <PhoneTitle large={told !== 'yes'}>{reply.subject}</PhoneTitle>
+        <p className="wrap-anywhere mt-3">{reply.text}</p>
         {told === 'hold' && (
           <div className="mt-auto pt-3">
-            <b className="font-semibold">{Math.max(1, minutesLeft)} मिनट के अंदर जवाब मिलेगा</b>
+            <b className="font-semibold">{waitsFor[locale](minutes)}</b>
             <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-ink/20">
               <span
                 className="block h-full bg-ink transition-[width] duration-1000"
@@ -258,18 +285,20 @@ function HerPhone({ time, told, replies, minutesLeft, send }: HerPhoneProps) {
           </div>
         )}
         <p
-          lang="hi-Latn"
+          lang={sample.lang}
           className={`-mx-2 -mb-2 rounded-2xl rounded-b-[1.6rem] bg-ink/12 px-3.5 pt-2.5 pb-3 text-base ${told === 'hold' ? 'mt-3.5' : 'mt-auto'}`}
         >
-          <span lang="hi" className="block text-sm">
-            नया नंबर, 4:02
+          <span lang={locale} className="block text-sm">
+            {newNumber[locale]}
           </span>
           {sample.text.slice(0, 56)}…
         </p>
       </Phone>
-      <Caption>
-        {en.subject}. {en.text}
-      </Caption>
+      {locale !== 'en' && (
+        <Caption>
+          {en.subject}. {en.text}
+        </Caption>
+      )}
     </>
   );
 }
@@ -278,9 +307,10 @@ const Caption = ({ children }: { children: ReactNode }) => (
   <p className="mt-2 max-w-75 px-2 text-muted text-sm">{children}</p>
 );
 
-type HisPhoneProps = { time: string; step: Step; go: (next: Step) => void };
+type HisPhoneProps = { time: string; step: Step; locale: Locale; go: (next: Step) => void };
 
-function HisPhone({ time, step, go }: HisPhoneProps) {
+function HisPhone({ time, step, locale, go }: HisPhoneProps) {
+  const sample = samples[locale];
   switch (step) {
     case 'send':
     case 'held':
@@ -330,10 +360,10 @@ function HisPhone({ time, step, go }: HisPhoneProps) {
       return (
         <Phone owner="Rohan" time={time} look="plain">
           <PhoneTitle>Did you send this to Sunita?</PhoneTitle>
-          <p lang="hi-Latn" className="mt-3 text-base text-muted">
+          <p lang={sample.lang} className="mt-3 text-base text-muted">
             {sample.text}
           </p>
-          <p className="mt-4 font-semibold text-4xl tracking-tight">₹20,000</p>
+          <p className="mt-4 font-semibold text-4xl tracking-tight">{sample.money}</p>
           <p className="mt-1">to {sample.destination}</p>
           <div className="mt-auto grid gap-2 pt-3">
             <button type="button" className={button.main} onClick={() => go('no')}>
@@ -354,25 +384,25 @@ function HisPhone({ time, step, go }: HisPhoneProps) {
       );
     case 'no':
       return (
-        <Done time={time} title="You said no">
+        <Done time={time} sample={sample} title="You said no">
           We’re telling Sunita not to pay and not to reply to that number.
         </Done>
       );
     case 'yes':
       return (
-        <Done time={time} title="You said yes">
+        <Done time={time} sample={sample} title="You said yes">
           We’re telling Sunita that you confirmed it.
         </Done>
       );
     case 'notSure':
       return (
-        <Done time={time} title="You weren’t sure">
+        <Done time={time} sample={sample} title="You weren’t sure">
           Please call Sunita now, before they pay anyone.
         </Done>
       );
     case 'nobody':
       return (
-        <Done time={time} title="This check has closed">
+        <Done time={time} sample={sample} title="This check has closed">
           The time to answer has passed. Please call Sunita yourself: they were asked not to pay
           until they have spoken to you.
         </Done>
@@ -380,16 +410,18 @@ function HisPhone({ time, step, go }: HisPhoneProps) {
   }
 }
 
-function Done({ time, title, children }: { time: string; title: string; children: ReactNode }) {
+type DoneProps = { time: string; sample: Sample; title: string; children: ReactNode };
+
+function Done({ time, sample, title, children }: DoneProps) {
   return (
     <Phone owner="Rohan" time={time} look="plain">
       <PhoneTitle>{title}</PhoneTitle>
       <p className="mt-3">{children}</p>
       <dl className="mt-5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3.5 gap-y-2 border-line border-t pt-4 text-base *:odd:text-muted *:even:wrap-anywhere *:even:font-medium">
         <dt>Message</dt>
-        <dd lang="hi-Latn">{sample.text.slice(0, 33)}…</dd>
+        <dd lang={sample.lang}>{sample.text.slice(0, 33)}…</dd>
         <dt>Amount</dt>
-        <dd>₹20,000</dd>
+        <dd>{sample.money}</dd>
         <dt>To</dt>
         <dd>{sample.destination}</dd>
       </dl>

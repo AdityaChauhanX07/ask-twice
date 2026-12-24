@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import { readDraft } from '@/server/draft';
 import { currentSignIn } from '@/server/sign-in';
 import { Footer, Header, SiteMenu } from '../../frame';
@@ -18,6 +19,7 @@ type Props = { searchParams: Promise<{ problem?: string }> };
 export default async function NewFamilyPage({ searchParams }: Props) {
   const { problem = '' } = await searchParams;
   const [signIn, draft] = await Promise.all([currentSignIn(), readDraft()]);
+  const languages = (await headers()).get('accept-language') ?? '';
   // They filled in the form and then signed in with an emailed code.
   if (signIn && !signIn.passkeyId && draft) return <UsePasskey returnTo="/family/new/finish" />;
 
@@ -31,6 +33,7 @@ export default async function NewFamilyPage({ searchParams }: Props) {
         email={signIn?.passkeyId ? signIn.email : null}
         problems={problems}
         problem={problem}
+        likelyLocale={/\bhi\b|-IN\b/i.test(languages) ? 'hi' : 'en'}
       />
       <Footer />
     </div>

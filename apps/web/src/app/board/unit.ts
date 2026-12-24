@@ -1,3 +1,4 @@
+import type { Locale } from '@ask-twice/core';
 import {
   BoxGeometry,
   type BufferGeometry,
@@ -176,15 +177,14 @@ export function buildUnit(fonts: Fonts) {
   unit.add(holdKey);
   const cap = plastic('#fffaf0', { emissive: '#ffcf5a', roughness: 0.42 });
   place(holdKey, new RoundedBoxGeometry(1.68, 1.23, 0.5, 6, 0.1), cap);
-  const label = drawing(450, 315, (context) => {
+  const label = drawing(450, 315, (context, locale: Locale) => {
     context.fillStyle = ink;
     context.textAlign = 'center';
-    context.font = `700 132px ${fonts.hindi}`;
-    context.fillText('रुकिए', 225, 146);
+    context.font = `700 132px ${fonts.text}, ${fonts.hindi}`;
+    context.fillText({ en: 'Wait', hi: 'रुकिए' }[locale], 225, 146);
     context.font = `600 62px ${fonts.text}`;
     context.fillText('don’t pay', 225, 246);
   });
-  label.draw();
   const labelMaterial = new MeshStandardMaterial({ map: label.texture, transparent: true });
   const labelMesh = new Mesh(new PlaneGeometry(1.5, 1.05), labelMaterial);
   labelMesh.position.z = 0.254;
@@ -204,6 +204,7 @@ export function buildUnit(fonts: Fonts) {
     display,
     plates,
     lamps,
+    holdLabel: label,
     /** From 0, up, to 1, pressed in and lit. */
     press(amount: number) {
       holdKey.position.z = face + 0.17 - amount * 0.19;

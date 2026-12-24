@@ -87,7 +87,7 @@ async function askRohan(caseId: string) {
 
 test('a visitor sends a scam as Sunita, answers as Rohan and sees what she is told', async () => {
   expect(await latestRun(priya)).toBeNull();
-  const { caseId } = (await sendAsSunita(priya, 'Mummy 500 bhejo', [])) as { caseId: string };
+  const { caseId } = (await sendAsSunita(priya, 'hi', 'Mummy 500 bhejo', [])) as { caseId: string };
   expect(await latestRun(priya)).toMatchObject({
     template: 'pause',
     waiting: true,
@@ -110,16 +110,16 @@ test('a visitor sends a scam as Sunita, answers as Rohan and sees what she is to
     template: 'denied',
     waiting: false,
     email: { answered: true },
-    replies: {
-      hi: { subject: 'पैसे मत भेजिए। यह Rohan ने नहीं भेजा' },
-      en: { subject: 'Don’t pay. Rohan did not send this' },
-    },
+    reply: { subject: 'पैसे मत भेजिए। यह Rohan ने नहीं भेजा' },
+    inEnglish: { subject: 'Don’t pay. Rohan did not send this' },
   });
 });
 
 test('the email about a message nobody can be asked about opens the case', async () => {
   const { boss } = await database();
-  const { caseId } = (await sendAsSunita(priya, 'Bank se bol raha hun', [])) as { caseId: string };
+  const { caseId } = (await sendAsSunita(priya, 'hi', 'Bank se bol raha hun', [])) as {
+    caseId: string;
+  };
   const [family] = await testDb.db.select().from(families);
   const { guardian } = (await findGuardian(family!.id, priya, { demo: true }))!;
   await testDb.db.transaction((tx) =>
@@ -132,9 +132,9 @@ test('the email about a message nobody can be asked about opens the case', async
 });
 
 test('every visitor has one Sunita of their own', async () => {
-  await sendAsSunita(priya, 'one', []);
-  await sendAsSunita(priya, 'two', []);
-  await sendAsSunita(visitor('kabir'), 'three', []);
+  await sendAsSunita(priya, 'hi', 'one', []);
+  await sendAsSunita(priya, 'hi', 'two', []);
+  await sendAsSunita(visitor('kabir'), 'hi', 'three', []);
 
   expect(await testDb.db.select().from(families)).toHaveLength(2);
   expect((await latestRun(priya))?.message.text).toBe('two');
@@ -142,8 +142,14 @@ test('every visitor has one Sunita of their own', async () => {
   expect(await latestRun({ ...priya, passkeyId: null })).toBeNull();
 });
 
+test('Sunita is answered in the language of the last message', async () => {
+  await sendAsSunita(priya, 'hi', 'Mummy 500 bhejo', []);
+  await sendAsSunita(priya, 'en', 'Mom, send $500', []);
+  expect((await latestRun(priya))?.reply.subject).toBe('Don’t pay yet, we’re checking');
+});
+
 test('a demo family is not one a visitor looks after, so nobody can be added to it', async () => {
-  await sendAsSunita(priya, 'hello', []);
+  await sendAsSunita(priya, 'hi', 'hello', []);
   const [family] = await testDb.db.select().from(families);
   expect(await familiesOf(priya)).toEqual([]);
   expect(await findGuardian(family!.id, priya)).toBeNull();
@@ -152,7 +158,7 @@ test('a demo family is not one a visitor looks after, so nobody can be added to 
 
 test('nothing is created when there is no inbox to send from', async () => {
   createInbox.mockResolvedValue(null);
-  expect(await sendAsSunita(priya, 'hello', [])).toEqual({ problem: 'no_inboxes' });
+  expect(await sendAsSunita(priya, 'hi', 'hello', [])).toEqual({ problem: 'no_inboxes' });
   expect(await testDb.db.select().from(families)).toHaveLength(0);
   expect(await testDb.db.select().from(outboundMessages)).toHaveLength(0);
 });

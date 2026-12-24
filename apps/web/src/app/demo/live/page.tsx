@@ -3,17 +3,14 @@ import Link from 'next/link';
 import { latestRun } from '@/server/demo';
 import { currentSignIn, loginUrl } from '@/server/sign-in';
 import { button } from '../../button';
-import { control } from '../../control';
 import { Forwarded } from '../../forwarded';
 import { replyLooks } from '../../looks';
 import { Refresh } from '../../refresh';
-import { Submit } from '../../submit';
 import { Clock } from '../../time';
 import { Timeline } from '../../timeline';
 import { Page, Problem, SignOut, UsePasskey, WidePage } from '../../ui';
 import { Phone, PhoneTitle } from '../phone';
-import { sendOwn, sendSample } from './actions';
-import { samples } from './samples';
+import { Messages } from './messages';
 
 export const metadata: Metadata = { title: 'Try it · Ask Twice' };
 
@@ -51,44 +48,10 @@ export default async function DemoPage({ searchParams }: Props) {
       )}
       {run && <Run run={run} />}
 
-      <h2 className="subtitle mt-12 mb-3.5">
-        {run ? 'Send another message as Sunita' : 'Send a message as Sunita'}
-      </h2>
-      <ul className="border-ink border-t-2">
-        {samples.map((sample) => (
-          <li
-            key={sample.id}
-            className="grid items-center gap-x-10 gap-y-3 border-line border-b py-5 md:grid-cols-[13rem_minmax(0,1fr)_auto]"
-          >
-            <h3 className="font-semibold text-xl leading-tight tracking-tight md:self-start">
-              {sample.title}
-            </h3>
-            <div className="max-w-2xl">
-              <p lang={sample.lang}>{sample.text}</p>
-              {'meaning' in sample && <p className="mt-1 text-base text-muted">{sample.meaning}</p>}
-              {'picture' in sample && (
-                <p className="mt-1 text-base text-muted">Sent as a screenshot.</p>
-              )}
-            </div>
-            <form action={sendSample.bind(null, sample.id)}>
-              <Submit label={`Send “${sample.title}”`} busy="Sending…">
-                Send it
-              </Submit>
-            </form>
-          </li>
-        ))}
-      </ul>
-
-      <form action={sendOwn} className="mt-8 grid max-w-2xl gap-4">
-        <label className="block font-semibold">
-          Or write one yourself
-          <textarea name="text" rows={3} maxLength={2000} className={control} />
-        </label>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-          <Submit busy="Sending…">Send it</Submit>
-          <p className="text-base text-muted">Everything you send here is deleted after a day.</p>
-        </div>
-      </form>
+      <Messages
+        title={run ? 'Send another message as Sunita' : 'Send a message as Sunita'}
+        last={run?.found.parent.locale ?? 'en'}
+      />
       <SignOut />
     </WidePage>
   );
@@ -136,7 +99,7 @@ function Welcome() {
 type RunProps = { run: NonNullable<Awaited<ReturnType<typeof latestRun>>> };
 
 function Run({ run }: RunProps) {
-  const { found, message, email, spokenTo, replies, template } = run;
+  const { found, message, email, spokenTo, reply, inEnglish, template } = run;
   const { id, familyId, createdAt } = found.case;
   return (
     <div className="mt-8 grid justify-items-center gap-x-10 gap-y-9 md:grid-cols-2 board:grid-cols-[auto_minmax(0,1fr)_auto]">
@@ -153,13 +116,15 @@ function Run({ run }: RunProps) {
               <PhoneTitle>You called her and sorted it out</PhoneTitle>
             ) : (
               <>
-                <div lang="hi">
-                  <PhoneTitle>{replies.hi.subject}</PhoneTitle>
-                  <p className="mt-3 wrap-anywhere">{replies.hi.text}</p>
+                <div lang={found.parent.locale}>
+                  <PhoneTitle>{reply.subject}</PhoneTitle>
+                  <p className="mt-3 wrap-anywhere">{reply.text}</p>
                 </div>
-                <p className="mt-4 text-sm wrap-anywhere">
-                  {replies.en.subject}. {replies.en.text}
-                </p>
+                {found.parent.locale !== 'en' && (
+                  <p className="mt-4 text-sm wrap-anywhere">
+                    {inEnglish.subject}. {inEnglish.text}
+                  </p>
+                )}
               </>
             )}
           </div>

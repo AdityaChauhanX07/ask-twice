@@ -3,18 +3,30 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { button } from '../button';
 import { Footer, Header, SiteMenu } from '../frame';
-import { sample } from '../sample';
-import { BothPhones } from './both-phones';
+import { samples } from '../sample';
+import { BothPhones, type Replies } from './both-phones';
 
 export const metadata: Metadata = { title: 'A check on both phones · Ask Twice' };
 
 const names: Record<Locale, string> = { hi: 'रोहन', en: 'Rohan' };
 
 /** The same words a real parent gets. */
-function reply(template: ReplyTemplate) {
-  const inWords = (locale: Locale) =>
-    renderReply(template, locale, { ...sample, claimed: names[locale], by: names[locale] });
-  return { hi: inWords('hi'), en: inWords('en') };
+function repliesTo(message: Locale): Replies {
+  const reply = (template: ReplyTemplate) => {
+    const inWords = (locale: Locale) =>
+      renderReply(template, locale, {
+        ...samples[message],
+        claimed: names[locale],
+        by: names[locale],
+      });
+    return { hi: inWords('hi'), en: inWords('en') };
+  };
+  return {
+    hold: reply('pause'),
+    no: reply('denied'),
+    yes: reply('confirmed'),
+    nobody: reply('unverified'),
+  };
 }
 
 export default function DemoPage() {
@@ -26,14 +38,7 @@ export default function DemoPage() {
             <SiteMenu />
           </Header>
         </div>
-        <BothPhones
-          replies={{
-            hold: reply('pause'),
-            no: reply('denied'),
-            yes: reply('confirmed'),
-            nobody: reply('unverified'),
-          }}
-        />
+        <BothPhones replies={{ en: repliesTo('en'), hi: repliesTo('hi') }} />
       </section>
 
       <section className="mx-4 grid gap-x-14 gap-y-6 border-line border-t py-14 md:mx-14 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">

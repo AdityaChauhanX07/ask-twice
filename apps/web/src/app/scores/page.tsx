@@ -105,6 +105,10 @@ export default function ScoresPage() {
               We only had 19 real screenshots, 18 of them in English. All but one belong with a
               guardian, so sending everything there would also score 95%.
             </li>
+            <li>
+              It learned from messages that Indian families get. We tried 24 made-up ones from other
+              countries, in dollars, pounds and euros, and 23 went to the right place.
+            </li>
           </ul>
           <p className="mt-7">
             <a href={report} className={button.outline}>

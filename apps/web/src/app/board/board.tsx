@@ -1,5 +1,6 @@
 'use client';
 
+import type { Locale } from '@ask-twice/core';
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import type { Board as Scene } from './scene';
 import type { BoardState, Plate } from './state';
@@ -9,6 +10,8 @@ import type { ViewName } from './views';
 type Props = {
   state: BoardState;
   plates: Plate[];
+  /** What the parent reads. */
+  locale: Locale;
   view: ViewName;
   /** The text that the board has to stay clear of. */
   below?: RefObject<HTMLElement | null>;
@@ -22,7 +25,7 @@ type Props = {
  * The switchboard, drawn over the whole of the nearest positioned parent. Everything it says is on
  * the page as text too, so nothing is lost where WebGL doesn't work.
  */
-export function Board({ state, plates, view, below, onPlug, hint = false }: Props) {
+export function Board({ state, plates, locale, view, below, onPlug, hint = false }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const plugged = useRef(onPlug);
   const firstView = useRef(view);
@@ -54,6 +57,7 @@ export function Board({ state, plates, view, below, onPlug, hint = false }: Prop
 
   useEffect(() => scene?.show(state), [scene, state]);
   useEffect(() => scene?.name(plates), [scene, plates]);
+  useEffect(() => scene?.speak(locale), [scene, locale]);
   useEffect(() => scene?.look(view), [scene, view]);
   useEffect(() => scene?.grabbable(onPlug !== undefined), [scene, onPlug]);
 
