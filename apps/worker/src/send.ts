@@ -4,6 +4,7 @@ import {
   renderCheck,
   renderFarewell,
   renderInvite,
+  renderLimit,
   renderReply,
   renderReview,
 } from '@ask-twice/core';
@@ -15,6 +16,7 @@ import {
   invites,
   type Jobs,
   linkToken,
+  maxMessagesPerDay,
   members,
   messages,
   outboundMessages,
@@ -104,7 +106,7 @@ async function deliver(deps: Deps, queued: Queued): Promise<string> {
   return replyTo ? deps.mail.reply({ ...email, messageId: replyTo }) : deps.mail.send(email);
 }
 
-function write(deps: Deps, queued: Queued): Promise<Written> {
+async function write(deps: Deps, queued: Queued): Promise<Written> {
   switch (queued.outbound.template) {
     case 'invite':
       return writeInvite(deps, queued);
@@ -114,6 +116,8 @@ function write(deps: Deps, queued: Queued): Promise<Written> {
       return writeChange(deps, queued, queued.outbound.template);
     case 'family_deleted':
       return writeFarewell(deps, queued);
+    case 'too_many':
+      return renderLimit(queued.outbound.locale, queued.to.name, maxMessagesPerDay);
     default:
       return writeAboutCase(deps, queued, queued.outbound.template);
   }
@@ -128,7 +132,7 @@ const madeBy = sql`'member:' || ${guardians.id} = ${auditEvents.actor}`;
 type ChangeTemplate = Parameters<typeof renderChange>[2]['what'];
 type CaseTemplate = Exclude<
   Queued['outbound']['template'],
-  ChangeTemplate | 'invite' | 'family_deleted'
+  ChangeTemplate | 'invite' | 'family_deleted' | 'too_many'
 >;
 
 async function writeAboutCase(

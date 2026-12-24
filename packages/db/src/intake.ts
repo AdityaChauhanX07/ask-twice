@@ -5,6 +5,9 @@ import type { Tx } from './client.ts';
 import { enqueue, scheduleTimeout } from './jobs.ts';
 import { attachments, cases, type members } from './schema.ts';
 
+/** How many messages one parent can have checked in a day, by email and again on our page. */
+export const maxMessagesPerDay = 20;
+
 type Sent = {
   messageId: string;
   parent: Pick<typeof members.$inferSelect, 'id' | 'familyId'>;

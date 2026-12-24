@@ -3,6 +3,7 @@ import { type ReplyTemplate, renderReply } from '@ask-twice/core';
 import {
   type attachments,
   families,
+  maxMessagesPerDay,
   members,
   messages,
   openCase,
@@ -19,7 +20,6 @@ import type { Member } from './families';
 import { redraw } from './picture';
 
 export const maxPictures = 5;
-const maxPerDay = 20;
 const messagesShown = 5;
 
 /** The parent of this family with this address, or null. */
@@ -78,7 +78,7 @@ export async function sendMessage(parent: Member, text: string, pictures: Buffer
         gt(messages.createdAt, yesterday),
       ),
     );
-  if (sent && sent.today >= maxPerDay) return { problem: 'too_often' };
+  if (sent && sent.today >= maxMessagesPerDay) return { problem: 'too_often' };
 
   const { DATA_ENCRYPTION_KEY } = env();
   const messageId = randomUUID();

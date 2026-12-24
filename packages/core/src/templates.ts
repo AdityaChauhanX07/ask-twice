@@ -152,6 +152,25 @@ export function renderReply(
   }
 }
 
+/** Sent once a day at most, to a parent whose messages we have stopped checking. */
+export const renderLimit = (locale: Locale, name: string, limit: number): Email =>
+  ({
+    en: {
+      subject: 'Don’t pay anyone yet. Call your family',
+      text: letter.en(
+        name,
+        `You’ve sent us ${limit} messages today, and we can’t check more until tomorrow. Call your family before you pay anyone.`,
+      ),
+    },
+    hi: {
+      subject: 'अभी किसी को पैसे मत भेजिए। परिवार को फ़ोन कीजिए',
+      text: letter.hi(
+        name,
+        `आज आप ${limit} संदेश भेज चुके हैं। अब कल तक हम और संदेशों की जांच नहीं कर सकते। किसी को भी पैसे भेजने से पहले परिवार को फ़ोन कीजिए।`,
+      ),
+    },
+  })[locale];
+
 /** Asks a guardian to step in when there is no relative we can safely ask. */
 export function renderReview(
   locale: Locale,
@@ -354,4 +373,4 @@ export function renderFarewell(
 }
 
 export type OutboundTemplate =
-  ReplyTemplate | Change['what'] | 'family_deleted' | 'check' | 'review' | 'invite';
+  ReplyTemplate | Change['what'] | 'family_deleted' | 'too_many' | 'check' | 'review' | 'invite';
