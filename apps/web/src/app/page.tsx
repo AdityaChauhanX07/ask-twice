@@ -22,6 +22,12 @@ export default function Home() {
           Set it up for your parent
         </Link>
       </p>
+      <p className="mt-4">
+        <Link href="/send" prefetch={false} className="font-semibold underline">
+          Send us a message to check
+        </Link>{' '}
+        <span lang="hi">(जांच के लिए संदेश भेजिए)</span>
+      </p>
 
       <h2 className="mt-16 font-extrabold text-2xl">One afternoon in the Sharma family</h2>
       <ol className="mt-6">

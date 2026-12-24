@@ -7,4 +7,6 @@ export default {
   transpilePackages: ['@ask-twice/core', '@ask-twice/db'],
   serverExternalPackages: ['pg', 'pg-boss'],
   poweredByHeader: false,
+  // Room for five screenshots, see app/send.
+  experimental: { serverActions: { bodySizeLimit: '25mb' } },
 } satisfies NextConfig;

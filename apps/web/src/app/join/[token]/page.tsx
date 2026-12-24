@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { findInvite } from '@/server/families';
 import { requireSignIn } from '@/server/sign-in';
@@ -41,6 +42,7 @@ const parentText = {
     ask: 'Did this email reach your inbox, or was it in spam? If it was in spam, open it there and choose “Not spam”. Then press the button.',
     button: 'I got the email',
     done: 'Thank you. Now we know our emails reach you.',
+    upload: 'Or send us a screenshot from this phone',
   },
   hi: {
     title: 'आपका Ask Twice पता',
@@ -48,6 +50,7 @@ const parentText = {
     ask: 'यह ईमेल आपको इनबॉक्स में मिला या स्पैम में? अगर स्पैम में मिला, तो उसे वहां खोलकर “स्पैम नहीं है” चुनें। फिर नीचे का बटन दबाएं।',
     button: 'मुझे ईमेल मिल गया',
     done: 'धन्यवाद। अब हमें पता है कि हमारे ईमेल आप तक पहुंचते हैं।',
+    upload: 'या इसी फ़ोन से स्क्रीनशॉट भेजिए',
   },
 };
 
@@ -58,6 +61,11 @@ function Parent({ token, invite, member, family }: Invited & { token: string }) 
       <Page title={text.title}>
         <p>{text.save}</p>
         <p className="mt-2 break-all font-extrabold text-xl">{family.inboxAddress}</p>
+        <p className="mt-3">
+          <Link href={`/send/${family.id}`} prefetch={false} className="font-semibold underline">
+            {text.upload}
+          </Link>
+        </p>
         <div className="mt-8">
           {invite.usedAt ? (
             <p className="font-semibold">{text.done}</p>
