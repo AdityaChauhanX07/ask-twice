@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node src/build.ts",
+    "eval": "node src/eval.ts",
     "typecheck": "tsc"
   },
   "dependencies": {
