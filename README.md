@@ -58,7 +58,7 @@ To put it on a server, see [infra/README.md](infra/README.md).
 
 ## Finding your way around
 
-| | |
+| Folder | What's in it |
 | --- | --- |
 | `apps/web` | Next.js: the site, the sign-in, and the webhook that takes mail in |
 | `apps/worker` | Everything slow: OCR, the model, sending email, deadlines, deleting old messages |
@@ -70,7 +70,7 @@ To put it on a server, see [infra/README.md](infra/README.md).
 
 If you only read one file, read [`policy.ts`](packages/core/src/policy.ts). The model reads messages but decides nothing. Its answer is one input there, an amount or address only counts if it's really in the message, and anything contradictory goes to a person.
 
-The model is Qwen3.5 4B with a LoRA adapter I trained on Adaption. On 63 messages it had never seen, the app made the right decision 58 times, against 31 with the same model before training. The [evaluation report](docs/eval-report.md) also has the ten worst mistakes.
+The model is Qwen3.5 4B with a LoRA adapter I trained on Adaption. On 63 messages it had never seen, the app made the right decision 58 times, against 31 with the same model before training. The [evaluation report](docs/eval-report.md) shows ten of its mistakes too.
 
 The hard part turned out to be the "yes". SSOJet also lets people in with an emailed code, and its tokens don't say which way they came. Someone who has taken over Rohan's mailbox could sign in as him. So the app looks up when his passkey was last used, matches that to the sign-in, and only accepts the passkey he joined the family with. The [threat model](docs/threat-model.md) covers this and the other ways I could think of to get a false "yes".
 
