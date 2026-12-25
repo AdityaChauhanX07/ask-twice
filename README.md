@@ -46,7 +46,9 @@ Everything runs on one Azure machine with 4 Arm cores and 8 GB of memory: Caddy 
 3. In the repository's Actions settings, add the variables `APP_HOST`, `SSOJET_DOMAIN` and `SSOJET_CLIENT_ID`, and the secrets `SSOJET_CLIENT_SECRET`, `AGENTBOXD_API_KEY` and `AGENTBOXD_WEBHOOK_SECRET`.
 4. Run the Deploy workflow. The first run downloads the model, so it takes longer.
 
-The workflow signs in to Azure with a token that GitHub issues for that run, so there's no server password or SSH key to keep. The database passwords and the encryption key are made on the server and never leave it. They are in `/opt/ask-twice/secrets.env`, and losing that file makes stored messages unreadable.
+The workflow signs in to Azure with a token that GitHub issues for that run, so there's no server password or SSH key to keep. The database passwords and the encryption key are made on the server, and only its backups have a copy. They are in `/opt/ask-twice/secrets.env`, and losing that file makes stored messages unreadable.
+
+The Backup workflow copies the server's whole disk every night, and every deploy does so before it changes anything. Copies from before the last three nights are deleted. To put the server back, run the workflow by hand with the name of a backup. Each run's log lists them. Everything since that backup is lost, and a family deleted since then is back, so delete it again. The disk that was replaced stays in Azure until you delete it.
 
 The server's hours are planned around a student credit of $100. It turns itself off at 11 PM India time, and a deploy starts it again. The Server hours workflow keeps it on day and night from January 16 until judging ends, and can be run by hand to start it, stop it or keep it on.
 
@@ -73,7 +75,7 @@ Some decisions worth knowing about. The [threat model](docs/threat-model.md) has
 - **Nobody joins or leaves quietly.** Only a guardian can change a family, within 10 minutes of signing in with their passkey. Every guardian and parent gets an email when someone is added or removed. When someone joins, the guardians are asked to call them, because whoever has their mailbox could have accepted the invite.
 - **Replies are fixed templates.** Neither the model nor the forwarded message can put words in a reply to a parent.
 - **Message text is encrypted** with AES-256-GCM under a key kept outside the database. Job payloads and logs hold ids only.
-- **Messages don't stay.** Text, pictures and what we read off them are deleted after 7 days. The claim (who, how much, where to) and the case's timeline stay. The API key can't delete mail, so a leaked one can't either. Agentboxd's own retention setting takes care of its copies. A guardian can delete the whole family at any time, and the parents are told, so that nobody relies on an address that no longer answers.
+- **Messages don't stay.** Text, pictures and what we read off them are deleted after 7 days, and are gone from the backups at most 4 days later. The claim (who, how much, where to) and the case's timeline stay. The API key can't delete mail, so a leaked one can't either. Agentboxd's own retention setting takes care of its copies. A guardian can delete the whole family at any time, and the parents are told, so that nobody relies on an address that no longer answers.
 - **The audit log is append-only.** Events are hash-chained per family, and the role the app connects as has no `UPDATE` or `DELETE` on the table. A case's timeline is that log in plain words, and the page checks the chain each time it's shown.
 - **Pages run only our own scripts.** A nonce that changes with every request is the only way to run one, so script smuggled into a message does nothing.
 - **Strangers get no answer.** Only a parent's registered address opens a case, and replies go to that address even if the message sets a different `Reply-To`.

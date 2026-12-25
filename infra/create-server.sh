@@ -59,9 +59,12 @@ subject=$(gh api "repos/$repo" --jq \
 az identity federated-credential create --resource-group $group --identity-name deploy \
   --name github-main --issuer https://token.actions.githubusercontent.com \
   --subject "$subject" --audiences api://AzureADTokenExchange --output none
-az role assignment create --assignee-object-id "$principal" \
-  --assignee-principal-type ServicePrincipal --role 'Virtual Machine Contributor' \
-  --scope "/subscriptions/$subscription/resourceGroups/$group" --output none
+# The second one is for backups, which are snapshots of the disk.
+for role in 'Virtual Machine Contributor' 'Disk Snapshot Contributor'; do
+  az role assignment create --assignee-object-id "$principal" \
+    --assignee-principal-type ServicePrincipal --role "$role" \
+    --scope "/subscriptions/$subscription/resourceGroups/$group" --output none
+done
 
 gh variable set AZURE_SUBSCRIPTION_ID --repo $repo --body "$subscription"
 gh variable set AZURE_TENANT_ID --repo $repo --body "$tenant"

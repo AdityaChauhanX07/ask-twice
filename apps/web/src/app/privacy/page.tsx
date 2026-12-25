@@ -25,6 +25,10 @@ export default function PrivacyPage() {
           reads them on our own server. We never use them to train it.
         </p>
         <p>
+          We also back up the server in case it breaks. Whatever we delete is gone from the backups
+          at most 4 days later.
+        </p>
+        <p>
           The guardians of your family can see every message. When a message says it’s from a
           relative, that relative sees it too, because we ask them about it.
         </p>
@@ -67,6 +71,10 @@ export default function PrivacyPage() {
           <p>
             हम संदेश और तस्वीरें एन्क्रिप्ट करके रखते हैं और 7 दिन बाद मिटा देते हैं। उन्हें हमारे अपने सर्वर पर हमारा
             अपना मॉडल पढ़ता है। हम उनसे मॉडल को कभी नहीं सिखाते।
+          </p>
+          <p>
+            सर्वर ख़राब हो जाए तो उसके लिए हम बैकअप भी रखते हैं। जो हम मिटाते हैं, वह ज़्यादा से ज़्यादा 4 दिन बाद
+            बैकअप से भी मिट जाता है।
           </p>
           <p>
             आपके परिवार के गार्जियन हर संदेश देख सकते हैं। जब किसी संदेश में लिखा हो कि वह किसी रिश्तेदार का है, तो

@@ -43,7 +43,7 @@ We assume the scammer knows the family's names, relationships, photos and writin
 
 ## What this doesn't cover
 
-- **An attacker on the server** has the encryption key and can read whatever is stored that day.
+- **An attacker on the server** has the encryption key and can read whatever is stored that day. Backups are copies of the server, key included, so the same goes for anyone who gets into our Azure account.
 - **SSOJet and Agentboxd** are trusted. SSOJet could vouch for the wrong person. Agentboxd sees every email, though not what is sent on the site.
 - **A dishonest guardian** can read the family's messages, name any relative and delete the family. The others get an email, but it isn't prevented.
 - **A relative who is forced or tricked** into saying yes. The page shows them the original message, amount and address, and the parent is told to compare them.

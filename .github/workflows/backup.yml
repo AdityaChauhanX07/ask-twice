@@ -1,0 +1,40 @@
+name: Backup
+
+on:
+  schedule:
+    - cron: 47 17 * * * # 11:17 PM in India, once the server has switched itself off for the night
+  workflow_dispatch:
+    inputs:
+      restore:
+        description: >-
+          Put the server back to this backup, such as backup-20270118-174802.
+          Leave it empty to make a new one.
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency: deploy
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      AZURE_DEFAULTS_GROUP: ask-twice
+      APP_HOST: ${{ vars.APP_HOST }}
+      BACKUP: ${{ inputs.restore }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - if: ${{ !inputs.restore }}
+        run: infra/backup.sh
+      - if: inputs.restore
+        run: infra/restore.sh "$BACKUP"
+      - name: Check that messages are being read and answered
+        if: inputs.restore
+        run: curl -fsS --retry 20 --retry-delay 15 --retry-all-errors "https://$APP_HOST/status"
