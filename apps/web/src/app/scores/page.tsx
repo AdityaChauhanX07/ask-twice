@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   description: 'How often Ask Twice gets it right, and where it doesn’t.',
 };
 
-const report = 'https://github.com/AdityaChauhanX07/syntax_hacks/blob/main/docs/eval-report.md';
+const report = 'https://github.com/AdityaChauhanX07/ask-twice/blob/main/docs/eval-report.md';
 
 // From docs/eval-report.md, which has the rest.
 const unseen = 63;

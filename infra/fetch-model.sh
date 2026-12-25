@@ -13,8 +13,8 @@ fetch() {
 }
 
 # A private repository's files can only be downloaded by their id.
-releases=https://api.github.com/repos/adityachauhanx07/syntax_hacks/releases
-asset=$(fetch "$releases/tags/$name" | grep -oiE "$releases/assets/[0-9]+" | head -1)
+release=https://api.github.com/repos/AdityaChauhanX07/ask-twice/releases/tags/$name
+asset=$(fetch "$release" | grep -oE 'https://api\.github\.com/[^"]+/releases/assets/[0-9]+' | head -1)
 mkdir -p model
 fetch -H 'Accept: application/octet-stream' -o "$file.part" "$asset"
 mv "$file.part" "$file"

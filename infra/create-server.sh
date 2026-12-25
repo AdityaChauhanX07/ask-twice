@@ -13,7 +13,7 @@ location=${1:-eastus2}
 size=${2:-Standard_D4pls_v6}
 group=ask-twice
 vm=server
-repo=AdityaChauhanX07/syntax_hacks
+repo=AdityaChauhanX07/ask-twice
 
 gh auth status
 

@@ -94,7 +94,7 @@ export function Footer() {
         ['/privacy', 'What we keep'],
         ['/scores', 'Our scores'],
         ['/family', 'Sign in'],
-        ['https://github.com/AdityaChauhanX07/syntax_hacks', 'Source code'],
+        ['https://github.com/AdityaChauhanX07/ask-twice', 'Source code'],
       ].map(([href = '', label]) => (
         <Link
           key={href}
