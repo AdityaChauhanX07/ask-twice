@@ -7,6 +7,20 @@ permissions: {}
 concurrency: deploy
 
 jobs:
+  sign-in:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - run: infra/check-ssojet.sh
+        env:
+          APP_HOST: ${{ vars.APP_HOST }}
+          SSOJET_DOMAIN: ${{ vars.SSOJET_DOMAIN }}
+          SSOJET_CLIENT_ID: ${{ vars.SSOJET_CLIENT_ID }}
+          SSOJET_CLIENT_SECRET: ${{ secrets.SSOJET_CLIENT_SECRET }}
+
   image:
     strategy:
       matrix:
