@@ -36,7 +36,9 @@ function work<Q extends keyof Jobs>(
   queue: Q,
   handler: (deps: Deps, job: Jobs[Q]) => Promise<void>,
 ) {
-  return boss.work<Jobs[Q]>(queue, { pollingIntervalSeconds: 1 }, async (jobs) => {
+  // Waits between jobs only once the queue is empty, so that a pile of messages is answered quickly.
+  const options = { pollingIntervalSeconds: 1, burstWhenBatchFull: true };
+  return boss.work<Jobs[Q]>(queue, options, async (jobs) => {
     for (const { id, data, retryCount } of jobs) {
       try {
         await handler(deps, data);
