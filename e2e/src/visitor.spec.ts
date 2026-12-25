@@ -1,4 +1,4 @@
-import { expect, test } from './app.ts';
+import { expect, signIn, test } from './app.ts';
 
 test('a visitor connects the real Rohan, in either language', async ({ page }) => {
   await page.goto('/');
@@ -11,6 +11,16 @@ test('a visitor connects the real Rohan, in either language', async ({ page }) =
   await page.getByRole('button', { name: 'No, I didn’t' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('It wasn’t him.');
   await expect(page.getByText('She keeps her $500.')).toBeVisible();
+});
+
+test('a sign-in that fails can be started again', async ({ page }) => {
+  await page.goto('/auth/callback?code=used&state=used');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'That sign-in didn’t go through.',
+  );
+  await page.getByRole('link', { name: 'Sign in again' }).click();
+  await signIn(page, 'late@example.com', 'a passkey');
+  await expect(page).toHaveURL(/\/family/);
 });
 
 test.describe('on a phone', () => {
