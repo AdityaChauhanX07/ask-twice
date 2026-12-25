@@ -4,7 +4,7 @@ name: Server hours
 # hand and switched off at night by its own auto-shutdown. Cron times are UTC, 5:30 behind India.
 on:
   schedule:
-    - cron: 11 3 16-30 1 * # Submission and judging: on day and night
+    - cron: 11 * 16-30 1 * # Submission and judging: on day and night, checked every hour
     - cron: 30 6 31 1 * # Judging is over
   workflow_dispatch:
     inputs:
@@ -20,9 +20,10 @@ concurrency: deploy
 jobs:
   server:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       AZURE_DEFAULTS_GROUP: ask-twice
+      APP_HOST: ${{ vars.APP_HOST }}
     steps:
       - uses: azure/login@v3
         with:
@@ -38,7 +39,7 @@ jobs:
               az vm auto-shutdown --name server --time 1730 --output none \
                 --location "$(az vm show --name server --query location --output tsv)"
               ;;
-            always | '11 3 16-30 1 *')
+            always | '11 * 16-30 1 *')
               az vm auto-shutdown --name server --off
               az vm start --name server
               ;;
@@ -52,3 +53,8 @@ jobs:
               ;;
           esac
           az vm show --name server --show-details --query powerState --output tsv
+
+      # GitHub emails the repository's owner when this fails.
+      - name: Check that messages are being read and answered
+        if: inputs.hours != 'stop' && github.event.schedule != '30 6 31 1 *'
+        run: curl -fsS --retry 20 --retry-delay 15 --retry-all-errors "https://$APP_HOST/status"

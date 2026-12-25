@@ -50,6 +50,8 @@ The workflow signs in to Azure with a token that GitHub issues for that run, so 
 
 The server's hours are planned around a student credit of $100. It turns itself off at 11 PM India time, and a deploy starts it again. The Server hours workflow keeps it on day and night from January 16 until judging ends, and can be run by hand to start it, stop it or keep it on.
 
+Point an uptime monitor at `https://<host>/status`. It answers 503 when the database is down, or when the worker hasn't reached the model or Agentboxd for five minutes. During judging the Server hours workflow checks it too, every hour, and starts the server if it's off.
+
 ## How it fits together
 
 | Path | What it does |
