@@ -1,0 +1,15 @@
+{
+  "name": "@ask-twice/e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:browser": "playwright test",
+    "typecheck": "tsc"
+  },
+  "devDependencies": {
+    "@ask-twice/core": "workspace:*",
+    "@ask-twice/db": "workspace:*",
+    "@playwright/test": "1.63.0",
+    "jose": "^6.3.1"
+  }
+}

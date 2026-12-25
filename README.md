@@ -35,6 +35,8 @@ pnpm dev                # web on http://localhost:3000, plus the worker
 
 `pnpm test` needs the database and Tesseract, but not the model. It creates a throwaway one per test file.
 
+`pnpm test:browser` clicks through the production build in Chromium, with stand-ins for SSOJet, Agentboxd and the model, and sends 60 emails at once. Run `pnpm build` first, and once `pnpm --filter @ask-twice/e2e exec playwright install chromium`.
+
 To receive real mail, turn off "Agents get only screened mail" in the Agentboxd workspace settings, since forwarded scams are what it holds back. Set mail retention there to 7 days, so that Agentboxd's copies go when ours do. Then register a webhook in Agentboxd for `message.received`, with the `envelope` payload, pointing at `/api/webhooks/agentboxd`. Without it, the worker still finds new mail by polling once a minute. Gmail files mail from Agentboxd's shared domain as spam, so the family page explains how to add a filter, and shows whether the parent has confirmed that our email reached them. Agentboxd's free plan has 10 inboxes. Each family uses one, and all the demo families share one. It also sends 100 emails a day, so a demo visitor gets at most three real ones and sees the rest on the page.
 
 ## Deploy
