@@ -88,7 +88,7 @@ beforeAll(async () => {
       attachment,
       deleteInbox,
     },
-    model: { extract: askModel },
+    model: { extract: askModel, ping: async () => {} },
     readImage,
     appUrl: 'https://asktwice.example',
   };

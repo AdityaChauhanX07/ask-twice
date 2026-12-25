@@ -4,6 +4,8 @@ import { z } from 'zod';
 export type Model = {
   /** Returns the model's reply as written. The caller has to validate it. */
   extract(text: string): Promise<{ version: string; reply: string }>;
+  /** Throws unless the model is loaded and answering. */
+  ping(): Promise<void>;
 };
 
 const completion = z.object({
@@ -32,6 +34,10 @@ export function llamaServer(baseUrl: string, { grammar = true, prompt = promptFo
       if (!res.ok) throw new Error(`model server: HTTP ${res.status}`);
       const { model, choices } = completion.parse(await res.json());
       return { version: model, reply: choices[0].message.content };
+    },
+    async ping() {
+      const res = await fetch(new URL('/health', baseUrl), { signal: AbortSignal.timeout(10_000) });
+      if (!res.ok) throw new Error(`model server: HTTP ${res.status}`);
     },
   };
 }

@@ -74,5 +74,5 @@ jobs:
           jq -r '.output, .error' view.json
           jq -e '.exitCode == 0' view.json
 
-      - name: Check that the site answers
-        run: curl -fsS --retry 10 --retry-delay 15 --retry-all-errors "https://$APP_HOST/healthz"
+      - name: Check that messages are being read and answered
+        run: curl -fsS --retry 10 --retry-delay 15 --retry-all-errors "https://$APP_HOST/status"

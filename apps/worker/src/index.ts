@@ -58,8 +58,10 @@ await work('escalate', escalate);
 await work('timeout', timeout);
 await work('reconcile', reconcile);
 await work('purge', purge);
+await work('heartbeat', ({ model }) => model.ping());
 await boss.schedule('reconcile', '* * * * *');
 await boss.schedule('purge', '17 * * * *');
+await boss.schedule('heartbeat', '* * * * *');
 log.info('worker started');
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {

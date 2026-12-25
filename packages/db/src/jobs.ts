@@ -12,6 +12,7 @@ export type Jobs = {
   escalate: { caseId: string; after: number };
   timeout: { caseId: string };
   reconcile: Record<string, never>;
+  heartbeat: Record<string, never>;
   purge: Record<string, never>;
 };
 
@@ -40,6 +41,7 @@ export const queues: Record<keyof Jobs, Omit<Queue, 'name'>> = {
   timeout: { retryLimit: 8, retryDelay: 2, retryBackoff: true, expireInSeconds: 60 },
   // Runs every minute anyway, so a failed run is not worth retrying.
   reconcile: { retryLimit: 0, expireInSeconds: 50, deleteAfterSeconds: 3600 },
+  heartbeat: { retryLimit: 0, expireInSeconds: 50, deleteAfterSeconds: 3600 },
   purge: { retryLimit: 0, expireInSeconds: 60 },
 };
 

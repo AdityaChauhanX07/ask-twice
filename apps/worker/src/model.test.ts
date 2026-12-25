@@ -10,7 +10,7 @@ let respond: { status: number; body: object };
 let received: unknown;
 
 const server = createServer(async (req, res) => {
-  received = await json(req);
+  if (req.method === 'POST') received = await json(req);
   res.writeHead(respond.status).end(JSON.stringify(respond.body));
 }).listen(0, '127.0.0.1');
 await once(server, 'listening');
@@ -36,4 +36,11 @@ test('sends the prompt the model was trained on', async () => {
 test('fails when the server is still loading the model, so the job is retried', async () => {
   respond = { status: 503, body: { error: { message: 'Loading model' } } };
   await expect(model.extract('20000 bhejo')).rejects.toThrow('HTTP 503');
+});
+
+test('a ping fails until the model is loaded', async () => {
+  respond = { status: 503, body: { error: { message: 'Loading model' } } };
+  await expect(model.ping()).rejects.toThrow('HTTP 503');
+  respond = { status: 200, body: { status: 'ok' } };
+  await expect(model.ping()).resolves.toBeUndefined();
 });
