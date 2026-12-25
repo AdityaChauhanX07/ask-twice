@@ -22,10 +22,18 @@ if [ "$basic" = invalid_grant ]; then
   exit
 fi
 
+encode() { jq -rn --arg text "$1" '$text | @uri'; }
+encoded=$(answer --user "$(encode "$SSOJET_CLIENT_ID"):$(encode "$SSOJET_CLIENT_SECRET")")
 post=$(answer --data-urlencode "client_id=$SSOJET_CLIENT_ID" \
   --data-urlencode "client_secret=$SSOJET_CLIENT_SECRET")
-if [ "$post" = invalid_grant ]; then
+if [ "$encoded" = invalid_grant ]; then
+  echo "SSOJet only accepts the secret percent-encoded, and @ssojet/server-js sends it as it is" >&2
+elif [ "$post" = invalid_grant ]; then
   echo "SSOJet expects the secret by POST. Set the application's authentication method to Basic" >&2
+elif [[ "$SSOJET_CLIENT_SECRET" == cli_* ]]; then
+  echo "SSOJET_CLIENT_SECRET holds a client ID" >&2
+elif [[ "$SSOJET_CLIENT_SECRET" =~ [^[:graph:]]|[*•…]|\.\.\. ]]; then
+  echo "SSOJET_CLIENT_SECRET was copied while part of it was hidden" >&2
 else
   echo "SSOJet doesn't accept this client ID and secret: $basic" >&2
 fi
