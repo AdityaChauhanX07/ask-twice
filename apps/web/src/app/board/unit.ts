@@ -32,7 +32,7 @@ export const height = 6.1;
 const depth = 1.15;
 /** How far the front plate is from the middle of the box. */
 export const face = depth / 2;
-export const jackRow = -1.42;
+const jackRow = -1.42;
 const messageJack = -5.55;
 export const personJacks = [1, 3.05, 5.1];
 

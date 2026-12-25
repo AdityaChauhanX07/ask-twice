@@ -14,7 +14,7 @@ const checks = ['trusted_contact', 'guardian_review'];
  * What the app does with an answer, in a family with one relative of every kind: "trusted_contact son"
  * or "guardian_review". The relative the message really claims to be has the name it uses.
  */
-export function decision({ text, label }: Scored, extraction: Extraction | null): string {
+function decision({ text, label }: Scored, extraction: Extraction | null): string {
   const { relationship: claimed, name } = label.claimed_identity;
   const contacts = contactRelationships.map((relationship, priority) => ({
     id: relationship,

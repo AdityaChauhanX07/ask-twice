@@ -38,7 +38,7 @@ const brightness: Record<Lamp, number> = { off: 0, soft: 0.4, on: 1, blink: 1 };
 /** Where on the plug people take hold of it. */
 const grip = 0.8;
 
-export const ease = (progress: number) =>
+const ease = (progress: number) =>
   progress < 0.5 ? 4 * progress ** 3 : 1 - (-2 * progress + 2) ** 3 / 2;
 
 /** Draws the switchboard on a canvas. Throws if the browser can't do WebGL. */

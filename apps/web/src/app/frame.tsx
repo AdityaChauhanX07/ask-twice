@@ -42,7 +42,7 @@ export function Header({ children }: { children?: ReactNode }) {
 
 type MenuLinkProps = { href: string; onPhones?: boolean; children: ReactNode };
 
-export function MenuLink({ href, onPhones, children }: MenuLinkProps) {
+function MenuLink({ href, onPhones, children }: MenuLinkProps) {
   return (
     <Link
       href={href}

@@ -124,7 +124,7 @@ beforeEach(async () => {
     .returning()) as [typeof mum];
 });
 
-const answers = (reply: string) => askModel.mockResolvedValue({ version: 'gemma-test', reply });
+const answers = (reply: string) => askModel.mockResolvedValue({ version: 'test-model', reply });
 
 function deliver(overrides: Partial<InboundMessage> = {}) {
   const now = new Date().toISOString();
@@ -365,7 +365,7 @@ describe('reading a message', () => {
 
     expect(askModel).toHaveBeenCalledExactlyOnceWith(scam);
     expect(await database.db.select().from(extractions)).toMatchObject([
-      { modelVersion: 'gemma-test', output: claim, schemaValid: true },
+      { modelVersion: 'test-model', output: claim, schemaValid: true },
     ]);
   });
 

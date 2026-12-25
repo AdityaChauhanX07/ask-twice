@@ -23,9 +23,9 @@ afterAll(() => {
 test('sends the prompt the model was trained on', async () => {
   respond = {
     status: 200,
-    body: { model: 'gemma-3-4b-it-q4', choices: [{ message: { content: '{}' } }] },
+    body: { model: 'ask-twice-qwen-2', choices: [{ message: { content: '{}' } }] },
   };
-  expect(await model.extract('20000 bhejo')).toEqual({ version: 'gemma-3-4b-it-q4', reply: '{}' });
+  expect(await model.extract('20000 bhejo')).toEqual({ version: 'ask-twice-qwen-2', reply: '{}' });
   expect(received).toMatchObject({
     messages: [{ role: 'user', content: promptFor('20000 bhejo') }],
     temperature: 0,
