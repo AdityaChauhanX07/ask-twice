@@ -2,6 +2,8 @@ import { expect, linkIn, signIn, test } from './app.ts';
 
 const sunita = 'sunita.sharma@example.com';
 const rohan = 'rohan@example.com';
+/** What somebody on a slow phone has when they press a button early. */
+const beforeScripts = { javaScriptEnabled: false };
 
 test('a family sets up, and only the real Rohan can answer for Rohan', async ({
   app,
@@ -23,7 +25,7 @@ test('a family sets up, and only the real Rohan can answer for Rohan', async ({
   });
 
   await test.step('Sunita confirms that our email reached her', async () => {
-    const hers = await browser.newPage();
+    const hers = await browser.newPage(beforeScripts);
     await hers.goto(linkIn(await app.emailTo(sunita, /join/)));
     await hers.getByRole('button').click();
     await expect(hers.getByText('we know our emails reach you')).toBeVisible();
@@ -83,9 +85,11 @@ test('a family sets up, and only the real Rohan can answer for Rohan', async ({
     );
     await expect.poll(() => app.emails().filter(({ to }) => to === rohan).length).toBe(2);
     const [, second] = app.emails().filter(({ to }) => to === rohan);
-    await phone.goto(linkIn(second?.text ?? ''));
-    await phone.getByRole('button', { name: 'Yes, I sent exactly this' }).click();
-    await expect(phone.getByText('You said yes.')).toBeVisible();
+    const storageState = await phone.context().storageState();
+    const slow = await browser.newPage({ ...beforeScripts, storageState });
+    await slow.goto(linkIn(second?.text ?? ''));
+    await slow.getByRole('button', { name: 'Yes, I sent exactly this' }).click();
+    await expect(slow.getByText('You said yes.')).toBeVisible();
     const reply = await app.emailTo(sunita, /Rohan confirmed they sent this/);
     expect(reply).toContain('$40');
     expect(reply).toContain('rohan.k@examplebank');

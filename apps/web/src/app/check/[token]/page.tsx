@@ -12,10 +12,10 @@ import { Screen, ScreenTitle } from '../../screen';
 import { Page, UsePasskey } from '../../ui';
 import { answer } from './actions';
 
-// The address of this page is a secret, so it must not leak through links or search engines.
+// The address of this page is a secret. Our Referrer-Policy keeps it from other sites. A stricter one
+// here would hide the form's origin too, and Next.js refuses an answer sent before its scripts load.
 export const metadata: Metadata = {
   title: 'Did you send this? · Ask Twice',
-  referrer: 'no-referrer',
   robots: { index: false },
 };
 

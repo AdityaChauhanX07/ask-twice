@@ -10,7 +10,6 @@ import { accept, confirm } from './actions';
 
 export const metadata: Metadata = {
   title: 'Join your family · Ask Twice',
-  referrer: 'no-referrer',
   robots: { index: false },
 };
 
