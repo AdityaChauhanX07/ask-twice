@@ -192,6 +192,23 @@ test('a parent still gets the pause reply when Agentboxd withholds the message',
   expect(await boss.fetch('send')).toHaveLength(1);
 });
 
+test('a thank-you for our reply is read without our own words quoted below it', async () => {
+  await ingest(deps, { messageId: deliver().id });
+  const [job] = await boss.fetch<{ outboundId: string }>('send');
+  await send(deps, job!.data);
+  const ours = reply.mock.calls[0]![0].text.replaceAll('\n', '\n> ');
+
+  const { id } = deliver({
+    text: `Thank you beta\n\nAsk Twice <sharma@homingbox.net>:\n\n> ${ours}`,
+  });
+  await ingest(deps, { messageId: id });
+  const [stored] = await database.db
+    .select()
+    .from(messages)
+    .where(eq(messages.providerMessageId, id));
+  expect(unseal(stored!.rawTextEnc!, stored!.id, dataKey)).toBe('Thank you beta');
+});
+
 test('the same message delivered three times opens one case', async () => {
   const { id } = deliver();
   await Promise.all([1, 2, 3].map(() => ingest(deps, { messageId: id })));

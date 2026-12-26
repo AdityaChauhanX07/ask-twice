@@ -14,6 +14,8 @@ import {
 } from '@ask-twice/db';
 import { and, count, eq, gt, isNotNull, ne, not } from 'drizzle-orm';
 import type { Deps } from './deps.ts';
+import { withoutQuotes } from './quotes.ts';
+import { lettersTo } from './send.ts';
 
 /** Stores a new message and, if a parent sent it, opens a case and queues the pause reply. */
 export async function ingest(deps: Deps, { messageId }: Jobs['ingest']) {
@@ -54,7 +56,10 @@ export async function ingest(deps: Deps, { messageId }: Jobs['ingest']) {
   const today = parent ? await mailedToday(db, parent.id) : 0;
   const opensCase = asksUs && today < maxMessagesPerDay;
   // extracted_text drops quoted history, which is where a forwarded message sits, so it comes last.
-  const text = mailed.text ?? mailed.extracted_text ?? '';
+  const whole = mailed.text ?? mailed.extracted_text ?? '';
+  const text = opensCase
+    ? withoutQuotes(whole, await lettersTo(deps, parent, family), family.inboxAddress)
+    : whole;
   const id = randomUUID();
 
   await db.transaction(async (tx) => {

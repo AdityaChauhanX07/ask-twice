@@ -21,7 +21,7 @@ import {
   messages,
   outboundMessages,
 } from '@ask-twice/db';
-import { and, asc, count, eq, gt, isNotNull, ne, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, isNotNull, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { Deps } from './deps.ts';
 
@@ -104,6 +104,22 @@ async function deliver(deps: Deps, queued: Queued): Promise<string> {
     ...written,
   };
   return replyTo ? deps.mail.reply({ ...email, messageId: replyTo }) : deps.mail.send(email);
+}
+
+/** The last few emails this member got from us, as we wrote them. */
+export async function lettersTo(
+  deps: Deps,
+  to: Queued['to'],
+  family: Queued['family'],
+): Promise<string[]> {
+  const sent = await deps.db
+    .select()
+    .from(outboundMessages)
+    .where(and(eq(outboundMessages.memberId, to.id), isNotNull(outboundMessages.providerMessageId)))
+    .orderBy(desc(outboundMessages.sentAt))
+    .limit(10);
+  const written = await Promise.all(sent.map((outbound) => write(deps, { outbound, to, family })));
+  return written.map(({ text }) => text);
 }
 
 async function write(deps: Deps, queued: Queued): Promise<Written> {
