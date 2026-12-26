@@ -26,6 +26,24 @@ test('a yes to a message we could not read an amount from sends the parent back 
   expect(text).toContain('ask them how much and where to');
 });
 
+test.each([
+  [
+    'an amount',
+    { ...claim, destination: null },
+    'asking for ₹20,000. Before you pay, check the amount and ask them where to send it.',
+    'रकम मिला लें और उनसे पूछ लें कि पैसे कहां भेजने हैं।',
+  ],
+  [
+    'an address',
+    { ...claim, amount: null },
+    'with the address rohan.k@examplebank. Before you pay anything, ask them how much.',
+    'उनसे पूछ लें कि कितने भेजने हैं।',
+  ],
+])('a yes to only %s sends the parent back to ask for the rest', (_, known, en, hi) => {
+  expect(renderReply('confirmed', 'en', { ...rohan, ...known }).text).toContain(en);
+  expect(renderReply('confirmed', 'hi', { ...rohan, ...known }).text).toContain(hi);
+});
+
 test('the email to a relative keeps the amount and the address behind the sign-in', () => {
   const { text } = renderCheck('en', 'Rohan', {
     parent: 'Sunita',

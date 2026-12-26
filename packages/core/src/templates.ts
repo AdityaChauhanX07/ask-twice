@@ -73,25 +73,38 @@ const verdicts = {
   // Covers what the relative confirmed and nothing else, and never calls the payment safe.
   confirmed: {
     en: ({ relative, amount, currency, destination }) => {
-      const sum = amount === null ? '' : ` for ${showMoney({ amount, currency })}`;
-      const to = destination === null ? '' : ` to ${destination}`;
+      const sum = amount === null ? null : showMoney({ amount, currency });
+      const text = (what: string, before: string) =>
+        `${relative} confirmed they sent this${what}. Before you pay${before}.`;
       return {
         subject: `${relative} says they sent this`,
         text:
-          sum || to
-            ? `${relative} confirmed they sent this, asking${sum}${to}. Before you pay, check that the amount and the address match exactly.`
-            : `${relative} confirmed they sent this. Before you pay anything, ask them how much and where to.`,
+          sum && destination
+            ? text(
+                `, asking for ${sum} to ${destination}`,
+                ', check that the amount and the address match exactly',
+              )
+            : sum
+              ? text(`, asking for ${sum}`, ', check the amount and ask them where to send it')
+              : destination
+                ? text(`, with the address ${destination}`, ' anything, ask them how much')
+                : text('', ' anything, ask them how much and where to'),
       };
     },
     hi: ({ relative, amount, currency, destination }) => {
-      const claim = [amount === null ? null : showMoney({ amount, currency }), destination]
-        .filter((part) => part !== null)
-        .join(', ');
+      const sum = amount === null ? null : showMoney({ amount, currency });
+      const claim = [sum, destination].filter((part) => part !== null).join(', ');
+      const before =
+        sum && destination
+          ? 'भेजने से पहले रकम और पता ठीक से मिला लें।'
+          : sum
+            ? 'भेजने से पहले रकम मिला लें और उनसे पूछ लें कि पैसे कहां भेजने हैं।'
+            : destination
+              ? 'पैसे भेजने से पहले उनसे पूछ लें कि कितने भेजने हैं।'
+              : 'पैसे भेजने से पहले उनसे पूछ लें कि कितने और कहां भेजने हैं।';
       return {
         subject: `${relative} ने बताया कि यह उन्होंने भेजा है`,
-        text: claim
-          ? `${relative} ने पुष्टि की है कि यह संदेश उन्होंने भेजा है (${claim})। भेजने से पहले रकम और पता ठीक से मिला लें।`
-          : `${relative} ने पुष्टि की है कि यह संदेश उन्होंने भेजा है। पैसे भेजने से पहले उनसे पूछ लें कि कितने और कहां भेजने हैं।`,
+        text: `${relative} ने पुष्टि की है कि यह संदेश उन्होंने भेजा है${claim && ` (${claim})`}। ${before}`,
       };
     },
   },
