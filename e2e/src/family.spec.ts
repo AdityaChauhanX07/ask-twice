@@ -68,7 +68,7 @@ test('a family sets up, and only the real Rohan can answer for Rohan', async ({
     await expect(phone.getByText('$500', { exact: true })).toBeVisible();
     await expect(phone.getByText('rohan.k@examplebank', { exact: true })).toBeVisible();
     await phone.getByRole('button', { name: 'No, I didn’t send this' }).click();
-    await expect(phone.getByText('You said no.')).toBeVisible();
+    await expect(phone.getByRole('heading', { name: 'You said no.' })).toBeVisible();
     await app.emailTo(sunita, /Rohan says they did NOT send this/);
   });
 
@@ -89,7 +89,7 @@ test('a family sets up, and only the real Rohan can answer for Rohan', async ({
     const slow = await browser.newPage({ ...beforeScripts, storageState });
     await slow.goto(linkIn(second?.text ?? ''));
     await slow.getByRole('button', { name: 'Yes, I sent exactly this' }).click();
-    await expect(slow.getByText('You said yes.')).toBeVisible();
+    await expect(slow.getByRole('heading', { name: 'You said yes.' })).toBeVisible();
     const reply = await app.emailTo(sunita, /Rohan confirmed they sent this/);
     expect(reply).toContain('$40');
     expect(reply).toContain('rohan.k@examplebank');
