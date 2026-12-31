@@ -35,26 +35,35 @@ async function run(queue: keyof Jobs, outcome: 'complete' | 'fail') {
   for (const { id } of await boss.fetch(queue)) await boss[outcome](queue, id);
 }
 
+const allFine = { database: 'ok', model: 'ok', email: 'ok', deletion: 'ok' };
+
 async function status() {
   const response = await GET();
   return [response.status, await response.json()];
 }
 
 test('everything is fine while the worker’s jobs succeed', async () => {
-  await run('heartbeat', 'complete');
-  await run('reconcile', 'complete');
-  expect(await status()).toEqual([200, { database: 'ok', model: 'ok', email: 'ok' }]);
+  for (const queue of ['heartbeat', 'reconcile', 'purge'] as const) await run(queue, 'complete');
+  expect(await status()).toEqual([200, allFine]);
 });
 
 test('one part failing is enough', async () => {
   await run('heartbeat', 'fail');
   await run('reconcile', 'complete');
-  expect(await status()).toEqual([503, { database: 'ok', model: 'down', email: 'ok' }]);
+  await run('purge', 'complete');
+  expect(await status()).toEqual([503, { ...allFine, model: 'down' }]);
 });
 
 test('a worker that stopped is noticed', async () => {
+  for (const queue of ['heartbeat', 'reconcile', 'purge'] as const) await run(queue, 'complete');
+  await testDb.db.execute("update pgboss.job set completed_on = now() - interval '6 minutes'");
+  expect(await status()).toEqual([503, { ...allFine, model: 'down', email: 'down' }]);
+});
+
+test('so are messages that aren’t being deleted', async () => {
+  await run('purge', 'complete');
+  await testDb.db.execute("update pgboss.job set completed_on = now() - interval '3 hours'");
   await run('heartbeat', 'complete');
   await run('reconcile', 'complete');
-  await testDb.db.execute("update pgboss.job set completed_on = now() - interval '6 minutes'");
-  expect(await status()).toEqual([503, { database: 'ok', model: 'down', email: 'down' }]);
+  expect(await status()).toEqual([503, { ...allFine, deletion: 'late' }]);
 });

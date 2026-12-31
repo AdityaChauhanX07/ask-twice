@@ -17,6 +17,7 @@ async function startApp() {
 
   // Next.js leaves these out of the standalone server, see the Dockerfile.
   const web = root('apps/web/.next/standalone/apps/web');
+  const dataKey = randomBytes(32);
   cpSync(root('apps/web/.next/static'), `${web}/.next/static`, { recursive: true });
   cpSync(root('apps/web/public'), `${web}/public`, { recursive: true });
 
@@ -29,7 +30,7 @@ async function startApp() {
     FAKES_URL: fakes.address,
     MODEL_URL: fakes.address,
     DATABASE_URL: database.url,
-    DATA_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+    DATA_ENCRYPTION_KEY: dataKey.toString('base64'),
     APP_BASE_URL: appUrl,
     AGENTBOXD_API_KEY: 'mr_test',
     AGENTBOXD_WEBHOOK_SECRET: webhookSecret,
@@ -43,7 +44,13 @@ async function startApp() {
       env,
       stdio: ['ignore', 'inherit', 'inherit'],
     });
-  const processes = [run(`${web}/server.js`), run(root('apps/worker/src/index.ts'))];
+  const stop = async (child: ChildProcess) => {
+    child.kill();
+    await new Promise((done) => child.exitCode ?? child.once('exit', done));
+  };
+  const startWorker = () => run(root('apps/worker/src/index.ts'));
+  const server = run(`${web}/server.js`);
+  let worker = startWorker();
 
   await expect
     .poll(
@@ -59,6 +66,13 @@ async function startApp() {
   return {
     ...fakes,
     db: database.db,
+    dataKey,
+
+    async restartWorker(whileOff: () => Promise<unknown>) {
+      await stop(worker);
+      await whileOff();
+      worker = startWorker();
+    },
 
     /** An email as Agentboxd would announce it. */
     async forward(from: string, to: string, text: string) {
@@ -80,10 +94,7 @@ async function startApp() {
     },
 
     async stop() {
-      for (const child of processes) child.kill();
-      await Promise.all(
-        processes.map((child) => new Promise((done) => child.exitCode ?? child.once('exit', done))),
-      );
+      await Promise.all([server, worker].map(stop));
       await fakes.close();
       await database.drop();
     },

@@ -63,6 +63,8 @@ await work('purge', purge);
 await work('heartbeat', ({ model }) => model.ping());
 await boss.schedule('reconcile', '* * * * *');
 await boss.schedule('purge', '17 * * * *');
+// The server may have been off for days.
+await boss.send('purge', {});
 await boss.schedule('heartbeat', '* * * * *');
 log.info('worker started');
 
