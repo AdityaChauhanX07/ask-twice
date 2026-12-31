@@ -31,7 +31,19 @@ jobs:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      - if: ${{ !inputs.restore }}
+      # Old messages are deleted only while the server is on. If it's off, wake it for that, or they
+      # would stay for longer than the privacy page says, here and in the backups.
+      - name: Delete what is due
+        if: ${{ !inputs.restore }}
+        run: |
+          state=$(az vm show --name server --show-details --query powerState --output tsv)
+          echo "$state"
+          if [ "$state" != 'VM running' ]; then
+            trap 'az vm deallocate --name server' EXIT
+            az vm start --name server
+          fi
+          curl -fsS --retry 20 --retry-delay 15 --retry-all-errors "https://$APP_HOST/status"
+      - if: ${{ !inputs.restore && !cancelled() }}
         run: infra/backup.sh
       - if: inputs.restore
         run: infra/restore.sh "$BACKUP"

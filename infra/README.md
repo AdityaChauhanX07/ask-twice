@@ -19,6 +19,8 @@ If sign-in doesn't work, look at the `sign-in` job of the last deploy. It says w
 
 The Backup workflow copies the whole disk every night, and so does every deploy before it changes anything. Copies from before the last three nights are deleted.
 
+The privacy page promises that messages are deleted after 7 days, and the worker does that every hour and when it starts. If the server is off at night, the Backup workflow first turns it on for a few minutes, so that nothing stays longer because of it.
+
 To go back, run the workflow by hand with the name of a backup. Each run's log lists them. Everything since then is lost, and a family that was deleted since then is back, so delete it again. The disk that was replaced stays in Azure until you delete it.
 
 ## Hours
@@ -27,4 +29,4 @@ A student credit of $100 doesn't pay for a server that's always on. It turns its
 
 ## Monitoring
 
-Point an uptime monitor at `https://<host>/status`. It answers 503 when the database is down, or when the worker hasn't reached the model or Agentboxd for five minutes. During judging the Server hours workflow checks it too, every hour, and starts the server if it's off.
+Point an uptime monitor at `https://<host>/status`. It answers 503 when the database is down, when the worker hasn't reached the model or Agentboxd for five minutes, or when it hasn't deleted old messages for two hours. During judging the Server hours workflow checks it too, every hour, and starts the server if it's off.
