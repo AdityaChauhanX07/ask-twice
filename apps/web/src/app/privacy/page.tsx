@@ -48,8 +48,9 @@ export default function PrivacyPage() {
       <Part title="Companies that help us">
         <ul className="list-disc space-y-2 pl-6">
           <li>
-            Agentboxd carries our email. It checks what comes in for scams with its own AI, and
-            keeps its copies for 7 days. Messages you send us on this site don’t go through it.
+            Agentboxd carries our email. It checks what comes in for scams with its own AI. It
+            deletes its copies after 7 days, and they stay in its backups for 14 days more. Messages
+            you send us on this site don’t go through it.
           </li>
           <li>
             SSOJet signs you in. Your fingerprint or face never leaves your phone, so neither they
@@ -94,8 +95,9 @@ export default function PrivacyPage() {
         <Part title="जो कंपनियां हमारी मदद करती हैं">
           <ul className="list-disc space-y-2 pl-6">
             <li>
-              Agentboxd हमारे ईमेल पहुंचाता है। वह आने वाले ईमेल को अपने AI से जांचता है और उनकी कॉपी 7 दिन रखता
-              है। जो संदेश आप इस साइट पर भेजते हैं, वे उसके पास नहीं जाते।
+              Agentboxd हमारे ईमेल पहुंचाता है। वह आने वाले ईमेल को अपने AI से जांचता है। वह उनकी कॉपी 7 दिन बाद
+              मिटा देता है, पर उसके बैकअप में वे 14 दिन और रहती हैं। जो संदेश आप इस साइट पर भेजते हैं, वे उसके पास
+              नहीं जाते।
             </li>
             <li>
               SSOJet से आप साइन इन करते हैं। आपका फ़िंगरप्रिंट या चेहरा आपके फ़ोन से बाहर नहीं जाता, न उनके पास, न
