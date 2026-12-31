@@ -9,7 +9,7 @@
   "devDependencies": {
     "@ask-twice/core": "workspace:*",
     "@ask-twice/db": "workspace:*",
-    "@playwright/test": "1.63.0",
+    "@playwright/test": "1.66.1",
     "jose": "^6.3.1"
   }
 }
